@@ -18,7 +18,7 @@ Set `YOVAHTI_BACKEND` to use a backend at another address.
 
 - **Place stall**, then click the square. Q and E turn it, Esc stops.
 - **Place sensor**, then click a Pole or a stall within 10 m, then click where it should look.
-- Click an item to select it. Then turn it, change a sensor's range, or press Delete. A stall takes its sensors with it.
+- Click an item to select it. Then turn it, change a sensor's range, or press Delete. A stall takes its sensors with it. **Clear layout** removes everything, after a second click.
 - The backend saves the layout in `data/layout.json` (gitignored), so it survives a restart. **Export layout** downloads a copy to share.
 - With no sensor placed, every Pole detects people within 25 m. Once one is placed, only placed sensors do. The demo's Reset button does not clear the layout.
 

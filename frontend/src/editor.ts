@@ -47,6 +47,8 @@ export class Editor {
     $('turn-right').onclick = () => this.rotate(15);
     $('delete-item').onclick = () => this.remove();
     $('export-layout').onclick = () => this.download();
+    $('clear-layout').onclick = () => this.clear();
+    $('clear-layout').onblur = () => this.askClear(false);
     $<HTMLInputElement>('unit-range').onchange = (e) => {
       const range_m = Math.min(100, Math.max(1, Number((e.target as HTMLInputElement).value) || UNIT.range_m));
       this.save({ ...this.layout, sensor_units: this.layout.sensor_units.map((u) => (u.unit_id === this.selected ? { ...u, range_m } : u)) });
@@ -165,6 +167,19 @@ export class Editor {
     });
   }
 
+  /** Removes everything, on the second click: there is no undo. */
+  private clear(): void {
+    if (!$('clear-layout').classList.contains('confirm')) return this.askClear(true);
+    this.setMode('look');
+    void this.save({ stalls: [], sensor_units: [] });
+  }
+
+  private askClear(asking: boolean): void {
+    const n = this.layout.stalls.length + this.layout.sensor_units.length;
+    $('clear-layout').classList.toggle('confirm', asking);
+    $('clear-layout').textContent = asking ? `Remove all ${n}?` : 'Clear layout';
+  }
+
   private async save(next: SiteLayout): Promise<void> {
     const before = this.layout;
     this.layout = next; // show it at once, take it back if the backend refuses
@@ -208,7 +223,11 @@ export class Editor {
     $('unit-range-row').hidden = !unit;
     if (unit) $<HTMLInputElement>('unit-range').value = String(unit.range_m);
 
+    $('clear-layout').hidden = !this.layout.stalls.length && !this.layout.sensor_units.length;
+    this.askClear(false);
+
     const n = this.layout.sensor_units.length;
+    const tip = $('clear-layout').hidden ? '' : ' Click a placed item to turn or delete it.';
     $('layout-note').textContent =
       this.mode === 'stall'
         ? 'Click the square to place a stall. Q and E turn it, Esc stops.'
@@ -217,8 +236,8 @@ export class Editor {
             ? `On ${this.mount.id}. Point where it should look, then click.`
             : 'Click a Pole or a stall to mount it on.'
           : n
-            ? `Only the ${n} placed Sensor Unit${n > 1 ? 's' : ''} can detect people.`
-            : 'No Sensor Units placed yet, so every Pole counts as one with a 25 m range.';
+            ? `Only the ${n} placed Sensor Unit${n > 1 ? 's' : ''} can detect people.${tip}`
+            : `No Sensor Units placed yet, so every Pole counts as one with a 25 m range.${tip}`;
   }
 }
 

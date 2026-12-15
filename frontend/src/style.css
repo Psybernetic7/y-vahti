@@ -96,3 +96,8 @@ input { accent-color: var(--ice); }
   #scenarios { flex-wrap: wrap; }
   #incidents { width: 250px; }
 }
+
+/* Narrow window: the side panels move up so the demo bar does not cover them */
+@media (max-width: 1280px) {
+  #view, #layout { bottom: 76px; }
+}
