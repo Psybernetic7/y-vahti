@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Yövahti</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="scene" aria-label="3D view of Keskustori"></canvas>
+
+    <header class="panel" id="status">
+      <h1>Yövahti</h1>
+      <dl id="weather"></dl>
+      <p id="connection" role="status">Connecting…</p>
+    </header>
+
+    <section class="panel" id="incidents" aria-label="Incidents" aria-live="polite"></section>
+
+    <section class="panel" id="view" aria-label="View">
+      <label><input type="checkbox" id="show-scan" checked /> Scan</label>
+      <label><input type="checkbox" id="show-tiles" checked /> City buildings</label>
+      <label><input type="checkbox" id="show-poles" checked /> Poles</label>
+      <label><input type="checkbox" id="show-places" /> All Warm Places</label>
+      <label><input type="checkbox" id="show-businesses" /> Other businesses</label>
+      <label><input type="checkbox" id="sound" /> Voice</label>
+      <label>Ground
+        <select id="ground">
+          <option value="map" selected>Street map</option>
+          <option value="mapbox">Photo: Mapbox</option>
+          <option value="google">Photo: Google</option>
+        </select>
+      </label>
+      <label class="slider">Night <input type="range" id="night" min="0" max="1" step="0.01" value="0.7" /></label>
+      <p id="loading" role="status"></p>
+      <p id="fps"></p>
+      <p class="credit">Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>, <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a></p>
+      <p class="credit" id="hours-credit" translate="no" hidden></p>
+      <p class="credit" id="mapbox-credit" hidden>© <a href="https://www.mapbox.com/" target="_blank" rel="noreferrer">Mapbox</a> © <a href="https://www.maxar.com/" target="_blank" rel="noreferrer">Maxar</a> <a href="https://apps.mapbox.com/feedback/#/23.7607/61.498/16" target="_blank" rel="noreferrer">Improve this map</a></p>
+      <p class="credit" id="google-credit" hidden><span translate="no">Google Maps</span> <span id="google-copyright"></span><br /><span id="google-calls"></span></p>
+    </section>
+
+    <section class="panel" id="layout" aria-label="Layout">
+      <div class="row">
+        <button id="place-unit" type="button" aria-pressed="false">Place sensor</button>
+      </div>
+      <p id="layout-note" role="status"></p>
+      <div id="selected" hidden>
+        <strong id="selected-name"></strong>
+        <label>Range <input id="unit-range" type="number" min="1" max="100" step="1" /> m</label>
+        <div class="row">
+          <button id="turn-left" type="button">Turn left</button>
+          <button id="turn-right" type="button">Turn right</button>
+          <button id="delete-item" type="button">Delete</button>
+        </div>
+      </div>
+      <div class="row">
+        <button id="export-layout" type="button">Export layout</button>
+        <button id="clear-layout" type="button" disabled>Clear layout</button>
+      </div>
+    </section>
+
+    <nav class="panel" id="demo" aria-label="Demo controls">
+      <span id="scenarios"></span>
+      <label>Speed
+        <select id="speed">
+          <option value="1">1×</option>
+          <option value="10">10×</option>
+          <option value="60">60×</option>
+          <option value="300">300×</option>
+        </select>
+      </label>
+      <button id="reset" type="button">Reset</button>
+    </nav>
+
+    <div id="labels"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

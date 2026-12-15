@@ -1,0 +1,315 @@
+{
+ "type": "FeatureCollection",
+ "source": "OpenStreetMap",
+ "attribution": "© OpenStreetMap contributors",
+ "licence": "Open Database Licence (ODbL) 1.0, https://opendatacommons.org/licenses/odbl/",
+ "description": "Candidate Warm Places within about 300 m of the Poles, fetched through the Overpass API (OSM data as of 2026-07-24T11:04:51Z): taxi ranks, hotels, and shops, fast food and pizza or kebab places open at 23:30 on at least one night (only where the backend understands the mapped hours). No police station or hospital was found in the area. Unverified: places and opening hours are as mapped by volunteers; check before relying on them. opening_hours is the OSM value, or null where OSM has none, which the backend treats as closed. Unnamed taxi ranks are called Taxi rank. Tram and bus stops are left out because there is no departure data. Coordinates are WGS84; e/n are EPSG:3067.",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7530374,
+     61.4990454
+    ]
+   },
+   "properties": {
+    "name": "Sale",
+    "kind": "convenience",
+    "opening_hours": "24/7",
+    "source": "OpenStreetMap node/2935684827",
+    "e": 327197.53,
+    "n": 6822680.01
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7613208,
+     61.4971726
+    ]
+   },
+   "properties": {
+    "name": "Hesburger",
+    "kind": "fast_food",
+    "opening_hours": "Mo-Th 10:00-23:00, Fr 10:00-06:00, Sa 10:30-06:00, Su 10:30-22:00",
+    "source": "OpenStreetMap node/293393367",
+    "e": 327627.75,
+    "n": 6822449.64
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7611415,
+     61.4962687
+    ]
+   },
+   "properties": {
+    "name": "Punjab Kebab",
+    "kind": "fast_food",
+    "opening_hours": "Mo-Sa 10:00-24:00; Mo,Th 00:00-01:00; Fr-Su 00:00-04:00; Su 11:00-24:00",
+    "source": "OpenStreetMap node/246771586",
+    "e": 327613.21,
+    "n": 6822349.52
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7666216,
+     61.4983277
+    ]
+   },
+   "properties": {
+    "name": "Selvi",
+    "kind": "fast_food",
+    "opening_hours": "Mo-Su 17:00-05:00",
+    "source": "OpenStreetMap node/774502323",
+    "e": 327916.1,
+    "n": 6822564.19
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7680064,
+     61.4954047
+    ]
+   },
+   "properties": {
+    "name": "Taco Bell",
+    "kind": "fast_food",
+    "opening_hours": "Mo-Th,Su 10:00-22:00; Fr-Sa 10:00-24:00",
+    "source": "OpenStreetMap node/9583868321",
+    "e": 327973.61,
+    "n": 6822235.22
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7649903,
+     61.5009522
+    ]
+   },
+   "properties": {
+    "name": "Radisson Blu Grand Hotel Tammer",
+    "kind": "hotel",
+    "opening_hours": null,
+    "source": "OpenStreetMap way/87888862",
+    "e": 327843.84,
+    "n": 6822860.6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7658685,
+     61.4990287
+    ]
+   },
+   "properties": {
+    "name": "Scandic Tampere Koskipuisto",
+    "kind": "hotel",
+    "opening_hours": null,
+    "source": "OpenStreetMap node/2377058513",
+    "e": 327879.91,
+    "n": 6822644.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.76657,
+     61.4962495
+    ]
+   },
+   "properties": {
+    "name": "Sokos Hotel Ilves",
+    "kind": "hotel",
+    "opening_hours": null,
+    "source": "OpenStreetMap way/264962424",
+    "e": 327901.87,
+    "n": 6822333.03
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7582799,
+     61.5021331
+    ]
+   },
+   "properties": {
+    "name": "Uumen",
+    "kind": "hotel",
+    "opening_hours": null,
+    "source": "OpenStreetMap node/13965660956",
+    "e": 327493.48,
+    "n": 6823009.77
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.752937,
+     61.4972969
+    ]
+   },
+   "properties": {
+    "name": "Etelän Kebab House",
+    "kind": "restaurant",
+    "opening_hours": "Mo-Th 11:00-24:00, Fr 11:00-05:00, Sa 12:00-05:00, Su 12:00-23:00",
+    "source": "OpenStreetMap node/9135362206",
+    "e": 327182.49,
+    "n": 6822485.68
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7623951,
+     61.4980202
+    ]
+   },
+   "properties": {
+    "name": "Hämpin Pizzeria",
+    "kind": "restaurant",
+    "opening_hours": "PH,Mo-Su 17:00-05:00",
+    "source": "OpenStreetMap node/9135406849",
+    "e": 327689.59,
+    "n": 6822541.13
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7580555,
+     61.4973174
+    ]
+   },
+   "properties": {
+    "name": "Prisma",
+    "kind": "supermarket",
+    "opening_hours": "Mo-Fr 06:00-24:00; Sa 07:00-24:00; Su 09:00-24:00",
+    "source": "OpenStreetMap node/8412631724",
+    "e": 327454.87,
+    "n": 6822474.4
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7639802,
+     61.5015167
+    ]
+   },
+   "properties": {
+    "name": "Taksiasema 3",
+    "kind": "taxi",
+    "opening_hours": null,
+    "source": "OpenStreetMap node/1994550092",
+    "e": 327793.23,
+    "n": 6822926.09
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.765595,
+     61.4984212
+    ]
+   },
+   "properties": {
+    "name": "Taxi rank",
+    "kind": "taxi",
+    "opening_hours": null,
+    "source": "OpenStreetMap node/244130241",
+    "e": 327862.01,
+    "n": 6822577.31
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7596757,
+     61.4994838
+    ]
+   },
+   "properties": {
+    "name": "Taxi rank",
+    "kind": "taxi",
+    "opening_hours": null,
+    "source": "OpenStreetMap node/846469980",
+    "e": 327553.04,
+    "n": 6822711.22
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7606408,
+     61.497298
+    ]
+   },
+   "properties": {
+    "name": "Taxi rank",
+    "kind": "taxi",
+    "opening_hours": null,
+    "source": "OpenStreetMap node/846469993",
+    "e": 327592.28,
+    "n": 6822465.4
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7574592,
+     61.4971865
+    ]
+   },
+   "properties": {
+    "name": "Taxi rank",
+    "kind": "taxi",
+    "opening_hours": null,
+    "source": "OpenStreetMap way/1517106870",
+    "e": 327422.42,
+    "n": 6822461.41
+   }
+  }
+ ]
+}

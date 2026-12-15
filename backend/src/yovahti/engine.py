@@ -8,13 +8,14 @@ import math
 import secrets
 from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 from pyproj import Transformer
 
 from yovahti.contracts import (
     Concern,
+    GuidedRoute,
     Incident,
     LightCommand,
     LightMode,
@@ -27,6 +28,8 @@ from yovahti.contracts import (
     VoicePrompt,
 )
 from yovahti.poles import Pole, nearest_pole
+from yovahti.routing import Route, RoutePlanner
+from yovahti.warm_places import WarmPlace, is_open
 from yovahti.weather import Weather, wind_chill_c
 
 _to_3067 = Transformer.from_crs(4326, 3067, always_xy=True)
@@ -59,6 +62,11 @@ class Params:
     check_in_at: float = 40.0
     patrol_alert_at: float = 75.0
     hysteresis: float = 10.0  # drop a Stage only once the score is this far below its threshold
+    # Guided Route
+    stray_m: float = 10.0  # re-plan once another Pole is this much closer than the route's next one
+    arrive_m: float = 15.0  # this close to the Warm Place counts as reaching it
+    square_edge_m: float = 60.0  # this far from every Pole counts as having left the square
+    guide_pulse_hz: float = 1.0
 
 
 def cold_factor(wind_chill: float) -> float:
@@ -88,6 +96,8 @@ class Track:
     last_concern: Concern | None = None  # kept while the score winds down
     voiced: bool = False
     patrol_requested: bool = False
+    route: Route | None = None
+    reached: WarmPlace | None = None  # where a Guided Route brought them, while they stay near it
 
 
 class Engine:
@@ -97,11 +107,13 @@ class Engine:
         params: Params | None = None,
         cold_map: ColdMap = uniform_cold_map,
         poles: list[Pole] | None = None,
+        planner: RoutePlanner | None = None,
     ):
         self.weather = weather
         self.params = params or Params()
         self.cold_map = cold_map
         self.poles = poles or []  # without Poles, a Track's Pole is whichever one last saw it
+        self.planner = planner  # without one there are no Guided Routes
         self.tracks: dict[str, Track] = {}
         self._sensor_ids: dict[tuple[str, str], str] = {}  # (pole_id, sensor_track_id) -> track_id
         self._last_step: datetime | None = None
@@ -180,10 +192,13 @@ class Engine:
             rate = {
                 Concern.IMMOBILE: p.immobile_rate * cold_factor(wc),
                 Concern.WANDERING: p.wandering_rate * cold_factor(wc),
-                None: -p.recovery_rate,
+                # Someone following the lights is still out in the cold: hold the score, or the route
+                # would end with the Incident before they reach the Warm Place.
+                None: 0.0 if t.route else -p.recovery_rate,
             }[t.concern]
             t.score = min(max(t.score + rate * dt_min, 0.0), 100.0)
             t.stage = self._stage(t.score, t.stage)
+            t.route = self._guide(t, now)
 
             if t.stage is Stage.NORMAL:
                 t.voiced = t.patrol_requested = False
@@ -205,12 +220,25 @@ class Engine:
                     freeze_risk_score=round(t.score, 1),
                     stage=t.stage,
                     local_wind_chill_c=round(wc, 1),
-                    # shortcut: Guided Routes need Poles, Warm Places and routing; added with those
-                    guided_route=None,
+                    guided_route=GuidedRoute(warm_place_name=t.route.place.name, pole_ids=list(t.route.pole_ids))
+                    if t.route
+                    else None,
                     patrol_requested=t.patrol_requested,
                     recommended_action=self._action_text(t),
                 )
             )
+
+        # Guiding only uses Poles that nobody needs for a check-in light
+        for t in self.tracks.values():
+            for pole_id in t.route.pole_ids if t.route else ():
+                cmd = LightCommand(
+                    pole_id=pole_id,
+                    brightness=90,
+                    color="warm_amber",
+                    mode=LightMode.PULSE_GUIDE,
+                    pulse_hz=p.guide_pulse_hz,
+                )
+                lights.setdefault(pole_id, (t.score, cmd))
 
         incidents.sort(key=lambda i: -i.freeze_risk_score)
         return LiveState(
@@ -263,10 +291,34 @@ class Engine:
         threshold = p.patrol_alert_at if current is Stage.PATROL_ALERT else p.check_in_at
         return target if score < threshold - p.hysteresis else current
 
+    def _guide(self, t: Track, now: datetime) -> Route | None:
+        """Start, keep, re-plan or end the Track's Guided Route."""
+        p = self.params
+        here = nearest_pole(self.poles, t.e, t.n, p.square_edge_m)
+        if self.planner is None or here is None or t.stage is Stage.NORMAL or t.last_concern is not Concern.WANDERING:
+            return None
+
+        def metres_to(spot: Pole | WarmPlace) -> float:
+            return math.hypot(spot.e - t.e, spot.n - t.n)
+
+        route = t.route
+        if route and metres_to(route.place) <= p.arrive_m:
+            t.reached = route.place
+        if t.reached and metres_to(t.reached) <= 2 * p.arrive_m and is_open(t.reached, now):
+            return None
+        t.reached = None
+        if route and is_open(route.place, now):
+            if here.pole_id in route.pole_ids:  # on the way: drop the Poles already passed
+                return replace(route, pole_ids=route.pole_ids[route.pole_ids.index(here.pole_id) :])
+            if metres_to(self.planner.poles[route.pole_ids[0]]) - metres_to(here) <= p.stray_m:
+                return route
+        return self.planner.plan(here.pole_id, now, keep=route.place if route else None)
+
     @staticmethod
     def _action_text(t: Track) -> str:
+        guiding = f" Guiding to {t.route.place.name}." if t.route else ""
         if t.stage is Stage.CHECK_IN:
-            return f"Checking in by voice at {t.pole_id}."
+            return f"Checking in by voice at {t.pole_id}.{guiding}"
         if t.patrol_requested:
-            return f"Patrol on the way to {t.pole_id}."
-        return f"Send a Patrol to {t.pole_id} (E {t.e:.0f}, N {t.n:.0f}); confirm before calling 112."
+            return f"Patrol on the way to {t.pole_id}.{guiding}"
+        return f"Send a Patrol to {t.pole_id} (E {t.e:.0f}, N {t.n:.0f}); confirm before calling 112.{guiding}"

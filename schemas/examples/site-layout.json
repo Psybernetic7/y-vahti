@@ -1,0 +1,9 @@
+{
+  "stalls": [
+    { "stall_id": "STALL_01", "lon": 23.76025, "lat": 61.49812, "heading_deg": 180, "width_m": 3, "depth_m": 2.5, "height_m": 2.8 }
+  ],
+  "sensor_units": [
+    { "unit_id": "UNIT_01", "mount_id": "POLE_04", "lon": 23.7614374, "lat": 61.4993945, "height_m": 2.5, "heading_deg": 200, "range_m": 6, "fov_deg": 120 },
+    { "unit_id": "UNIT_02", "mount_id": "STALL_01", "lon": 23.76025, "lat": 61.49811, "height_m": 2.5, "heading_deg": 180, "range_m": 6, "fov_deg": 120 }
+  ]
+}
