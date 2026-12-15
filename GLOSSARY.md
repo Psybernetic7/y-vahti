@@ -22,8 +22,12 @@ _Avoid_: Person, individual, target, user
 
 ## Judging danger
 
+**Ambient Weather**:
+The air temperature and wind measured at the reference weather station, before any shelter on the square is accounted for. One value for the whole city.
+_Avoid_: Weather, conditions, city weather
+
 **Cold Map**:
-The wind chill at each spot on the square right now, accounting for how buildings and market stalls shelter or funnel the wind.
+The wind chill at each spot on the square right now, worked out from the Ambient Weather by accounting for how buildings and market stalls shelter a spot from the wind or leave it exposed.
 _Avoid_: Heatmap, microclimate map, wind-chill map
 
 **Freeze-Risk Score**:
