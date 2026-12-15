@@ -13,7 +13,7 @@
           "type": "string"
         },
         "mount_id": {
-          "description": "The pole_id or stall_id it is mounted on",
+          "description": "The pole_id or stall_id it is mounted on, or a gate or fence in market-2026.json",
           "examples": [
             "POLE_04"
           ],

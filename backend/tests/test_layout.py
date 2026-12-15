@@ -79,6 +79,15 @@ def test_sensor_track_ids_are_specific_to_the_unit():
     assert b.detections[0].sensor_track_id.startswith("UNIT_B:")
 
 
+def test_a_unit_can_hang_on_a_market_gate_or_fence(layout_file):
+    with TestClient(app) as client:
+        for mount_id in ("GATE_01", "FENCE_01"):
+            layout = {"sensor_units": [unit(mount_id=mount_id).model_dump(mode="json")]}
+            assert client.put("/api/layout", json=layout).status_code == 200
+    (ev,) = events([unit(mount_id="GATE_01", e=POLE.e + 1, n=POLE.n)], 90, 5)
+    assert ev.pole_id == POLE.pole_id
+
+
 def test_a_stall_mounted_unit_reports_through_the_nearest_pole():
     (ev,) = events([unit(mount_id="STALL_01", e=POLE.e + 1, n=POLE.n)], 90, 5)
     assert ev.pole_id == POLE.pole_id
@@ -103,6 +112,8 @@ def test_bad_layouts_are_rejected_and_change_nothing(layout_file):
         {"stalls": [{**stall, "stall_id": "POLE_04"}]},  # a mount_id would be ambiguous
         {"sensor_units": [on_pole, on_pole]},
         {"sensor_units": [{**on_pole, "mount_id": "POLE_99"}]},
+        {"sensor_units": [{**on_pole, "mount_id": "GATE_99"}]},
+        {"stalls": [{**stall, "stall_id": "GATE_01"}]},
         {"sensor_units": [on_stall]},  # its stall is not in this layout
         {"sensor_units": [{**on_pole, "fov_deg": 400}]},
         {"stalls": [{**stall, "colour": "red"}]},

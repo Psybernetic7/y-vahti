@@ -1,6 +1,6 @@
 {
  "source": "Measured from the organisers' 2026 area map",
- "description": "Tampere Christmas Market 2026: huts and the two big tents, as a SiteLayout plus this header. Measured from the organisers' area map (joulutori.tampere.fi/en/info/, \"Tampereen Joulutorin aluekartta 2026\"), which says it is illustrative. Lined up by the map's 8 lamp posts and our Poles: 0.35 m average error, 0.73 m at most. Hut numbers are the map's. HUT_A and HUT_B are unnumbered on the map, HUT_SMITHY is Sepän paja. Heights are estimates from photos. Fronts follow the map's handicraft badges, and neighbouring huts where there is no badge. Left out: staff containers, stage, sauna, igloos, carousel.",
+ "description": "Tampere Christmas Market 2026: huts and the two big tents, as a SiteLayout plus this header. Measured from the organisers' area map (joulutori.tampere.fi/en/info/, \"Tampereen Joulutorin aluekartta 2026\"), which says it is illustrative. Lined up by the map's 8 lamp posts and our Poles: 0.35 m average error, 0.73 m at most. Hut numbers are the map's. HUT_A and HUT_B are unnumbered on the map, HUT_SMITHY is Sepän paja. Heights are estimates from photos. Fronts follow the map's handicraft badges, and neighbouring huts where there is no badge. Scenery is drawn with the huts but is not part of the layout: three of the map's four gates (a video of December 2026 shows no gate at the fourth, by the theatre) and the decorated tree from the map, and the city's big Christmas tree by the Old Church, whose sizes (and the big tree's place, to a few metres) are estimates from videos of December 2026. The fences run where those videos show them, estimated to a few metres: the printed one along the Old Church side follows the edge line on the map, the green one goes around the two glass igloos. The service cabins, sauna, stage, carousel, light tree, red ball, gift and sleigh have the map's places and footprints, and looks and heights estimated from the same videos.",
  "stalls": [
   {"stall_id":"HUT_01","lon":23.7599678,"lat":61.4982536,"heading_deg":199.4,"width_m":3.4,"depth_m":2.2,"height_m":2.9},
   {"stall_id":"HUT_02","lon":23.7600426,"lat":61.4982381,"heading_deg":206.8,"width_m":3.4,"depth_m":2.2,"height_m":2.9},
@@ -64,5 +64,37 @@
   {"stall_id":"HUT_SMITHY","lon":23.760902,"lat":61.4982106,"heading_deg":201.1,"width_m":2.4,"depth_m":2.4,"height_m":2.9},
   {"stall_id":"TENT_57","lon":23.7604654,"lat":61.4981569,"heading_deg":183.7,"width_m":14.9,"depth_m":6,"height_m":4},
   {"stall_id":"TENT_58","lon":23.7612262,"lat":61.4981639,"heading_deg":171.1,"width_m":20.9,"depth_m":11.8,"height_m":5}
+ ],
+ "scenery": [
+  {"id":"GATE_01","kind":"gate","lon":23.7598751,"lat":61.4982378,"heading_deg":284.9,"width_m":4.2,"height_m":4.3},
+  {"id":"GATE_02","kind":"gate","lon":23.7599752,"lat":61.4979207,"heading_deg":207.8,"width_m":4.2,"height_m":4.3},
+  {"id":"GATE_03","kind":"gate","lon":23.7608264,"lat":61.4982368,"heading_deg":172.6,"width_m":3.5,"height_m":4.3},
+  {"kind":"tree","lon":23.7599001,"lat":61.4979519,"heading_deg":0,"width_m":2.8,"height_m":5.6},
+  {"kind":"spruce","lon":23.7605543,"lat":61.4984399,"heading_deg":0,"width_m":6.5,"height_m":18},
+  {"kind":"igloo","lon":23.761341,"lat":61.4981024,"heading_deg":0,"width_m":3.4,"height_m":2.7},
+  {"kind":"igloo","lon":23.7614103,"lat":61.4981076,"heading_deg":0,"width_m":3.4,"height_m":2.7},
+  {"kind":"cabin","label":"STAFF","lon":23.7601325,"lat":61.498268,"heading_deg":22.9,"width_m":5.8,"depth_m":2.2,"height_m":2.6},
+  {"kind":"cabin","label":"INFO","lon":23.7602629,"lat":61.498241,"heading_deg":18.3,"width_m":7.7,"depth_m":2.4,"height_m":2.6},
+  {"kind":"cabin","lon":23.7603892,"lat":61.4982388,"heading_deg":188.2,"width_m":3.3,"depth_m":3,"height_m":2.6},
+  {"kind":"cabin","lon":23.7603891,"lat":61.4981982,"heading_deg":3.7,"width_m":5.9,"depth_m":2.4,"height_m":2.6},
+  {"kind":"cabin","lon":23.7610608,"lat":61.4982374,"heading_deg":171.1,"width_m":5.8,"depth_m":2.4,"height_m":2.6},
+  {"kind":"cabin","lon":23.7611744,"lat":61.4982459,"heading_deg":171.1,"width_m":5.8,"depth_m":2.4,"height_m":2.6},
+  {"kind":"cabin","label":"WC","lon":23.7613176,"lat":61.498256,"heading_deg":171.1,"width_m":5.8,"depth_m":2.4,"height_m":2.6},
+  {"kind":"cabin","label":"STAFF","lon":23.7614639,"lat":61.4982675,"heading_deg":171.1,"width_m":5.9,"depth_m":2.4,"height_m":2.6},
+  {"kind":"cabin","lon":23.7615206,"lat":61.4981989,"heading_deg":261.1,"width_m":5.9,"depth_m":2.4,"height_m":2.6},
+  {"kind":"sauna","lon":23.7606468,"lat":61.4979236,"heading_deg":171.1,"width_m":5.8,"depth_m":2.1,"height_m":2.7},
+  {"kind":"sauna","label":"Joulutorin Sauna","lon":23.7606563,"lat":61.4978946,"heading_deg":171.1,"width_m":5.8,"depth_m":2.1,"height_m":2.7},
+  {"kind":"sauna","label":"AITOSAUNA","lon":23.7607539,"lat":61.4979019,"heading_deg":171.1,"width_m":3.8,"depth_m":2.1,"height_m":2.7},
+  {"kind":"stage","lon":23.7612941,"lat":61.4979735,"heading_deg":323.8,"width_m":4.8,"depth_m":3.8,"height_m":3.4},
+  {"kind":"carousel","lon":23.7615299,"lat":61.4980584,"heading_deg":171.1,"width_m":6,"height_m":4.4},
+  {"kind":"light_tree","lon":23.7614276,"lat":61.4980155,"heading_deg":171.1,"width_m":5.5,"height_m":10},
+  {"kind":"ball","lon":23.761159,"lat":61.4979635,"heading_deg":171.1,"width_m":3.9,"height_m":3.9},
+  {"kind":"gift","lon":23.7610433,"lat":61.4979596,"heading_deg":171.1,"width_m":1.5,"height_m":1.6},
+  {"kind":"sleigh","lon":23.7613527,"lat":61.4980541,"heading_deg":351.1,"width_m":2.1,"depth_m":1.1,"height_m":1.2}
+ ],
+ "fences": [
+  {"id":"FENCE_01","kind":"printed","height_m":2,"lines":[[[23.7598838,61.4982603],[23.7599366,61.4982748],[23.7600198,61.4982871],[23.7600825,61.4982787]],[[23.7603331,61.4982363],[23.7603601,61.4982461]],[[23.760422,61.4982454],[23.760513,61.4982372],[23.7606199,61.4982307],[23.7607643,61.4982426],[23.7607868,61.4982359]]]},
+  {"id":"FENCE_02","kind":"printed","height_m":2,"lines":[[[23.7608655,61.4982407],[23.7612015,61.4982663],[23.7614853,61.4982874],[23.7615084,61.498288],[23.7615256,61.4982854],[23.7615368,61.4982796],[23.7615437,61.4982709],[23.76155,61.4982533],[23.7615554,61.4982315],[23.7615518,61.4982132]]]},
+  {"id":"FENCE_03","kind":"picket","height_m":1.1,"lines":[[[23.7613011,61.4981125],[23.761313,61.4980759],[23.7614635,61.4980871],[23.7614515,61.4981237]]]}
  ]
 }

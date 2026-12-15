@@ -150,7 +150,7 @@ class OperatorAction(Contract):
 class ScenarioName(StrEnum):
     COLLAPSE = "collapse"  # walks in, falls and lies still
     LOST_WANDERER = "lost_wanderer"  # circles around, drifting across Poles
-    TRAM_STOP_SITTER = "tram_stop_sitter"  # sits fidgeting at the tram stop for 20 min, then leaves
+    TRAM_STOP_SITTER = "tram_stop_sitter"  # sits at the tram stop, soon goes still and needs a Check-in
     PASSER_BY = "passer_by"  # walks straight across and leaves
 
 
@@ -185,7 +185,7 @@ class SensorUnit(Contract):
     """A placed Sensor Unit. It sees bodies within range_m and half of fov_deg to either side of heading_deg."""
 
     unit_id: str = Field(min_length=1, examples=["UNIT_01"])
-    mount_id: str = Field(min_length=1, description="The pole_id or stall_id it is mounted on", examples=["POLE_04"])
+    mount_id: str = Field(min_length=1, description="The pole_id or stall_id it is mounted on, or a gate or fence in market-2026.json", examples=["POLE_04"])
     lon: Lon
     lat: Lat
     height_m: float = Field(default=2.5, gt=0, le=100, description="Above the ground")

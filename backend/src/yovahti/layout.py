@@ -1,5 +1,6 @@
 """The SiteLayout (market stalls and placed Sensor Units) on disk."""
 
+import json
 import logging
 import os
 from pathlib import Path
@@ -8,20 +9,30 @@ from yovahti.contracts import SiteLayout
 from yovahti.poles import Pole
 
 LAYOUT_FILE = Path(__file__).resolve().parents[3] / "data" / "layout.json"
+MARKET_FILE = Path(__file__).resolve().parents[3] / "geodata" / "market-2026.json"
+
+
+def load_market_mounts(path: Path = MARKET_FILE) -> list[str]:
+    """IDs of the Christmas market's entrance gates and fences, which can hold a Sensor Unit."""
+    market = json.loads(path.read_text(encoding="utf-8"))
+    return [item["id"] for item in market["scenery"] + market["fences"] if "id" in item]
+
+
+MARKET_MOUNTS = load_market_mounts()
 
 
 def check_layout(layout: SiteLayout, poles: list[Pole]) -> None:
     """Raise ValueError on duplicate IDs, or a Sensor Unit mounted on something that isn't there."""
     pole_ids = [p.pole_id for p in poles]
     stall_ids = [s.stall_id for s in layout.stalls]
-    mounts = pole_ids + stall_ids  # a mount_id must mean one thing, so a stall can't reuse a Pole's ID
+    mounts = pole_ids + stall_ids + MARKET_MOUNTS  # a mount_id must mean one thing, so a stall can't reuse a Pole's ID
     for ids in (mounts, [u.unit_id for u in layout.sensor_units]):
         duplicates = sorted({i for i in ids if ids.count(i) > 1})
         if duplicates:
             raise ValueError(f"Duplicate IDs: {', '.join(duplicates)}")
     for unit in layout.sensor_units:
         if unit.mount_id not in mounts:
-            raise ValueError(f"{unit.unit_id}: mount_id {unit.mount_id} is neither a Pole nor a stall in this layout")
+            raise ValueError(f"{unit.unit_id}: mount_id {unit.mount_id} is not a Pole, a stall in this layout, or a market gate or fence")
 
 
 def load_layout(path: Path, poles: list[Pole]) -> SiteLayout:
