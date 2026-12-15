@@ -1,4 +1,5 @@
 // The backend's messages, as in schemas/live-state.schema.json. Field names follow GLOSSARY.md.
+import type { Period } from './hours';
 
 export type Stage = 'NORMAL' | 'CHECK_IN' | 'PATROL_ALERT';
 
@@ -47,7 +48,18 @@ export type SensorUnit = {
   fov_deg: number;
 };
 export type SiteLayout = { stalls: Stall[]; sensor_units: SensorUnit[] };
-export type WarmPlaceFeature = { properties: { name: string; kind: string; opening_hours: string | null; e: number; n: number } };
+export type WarmPlaceFeature = { properties: { name: string; kind: string; opening_hours: string | null; source: string; e: number; n: number } };
+/** A place in data/places/google-places.json, see SETUP.md, step 6. */
+export type SavedPlace = {
+  name: string;
+  kind: string | null;
+  lat: number;
+  lon: number;
+  status: string | null;
+  hours: string[] | string | null; // Google's text, or filled in by hand like `Mo-Su 10:00-22:00`
+  periods: Period[] | null;
+  in_our_warm_places: { source: string } | null;
+};
 
 export type PoleFeature = { properties: { pole_id: string; e: number; n: number; height_m: number } };
 
@@ -68,6 +80,11 @@ async function get<T>(path: string): Promise<T> {
 
 export const getPoles = () => get<{ features: PoleFeature[] }>('/api/poles').then((c) => c.features);
 export const getWarmPlaces = () => get<{ features: WarmPlaceFeature[] }>('/api/warm-places').then((c) => c.features);
+/** The saved Google places, or none when this computer does not have the file. */
+export async function getSavedPlaces(): Promise<{ fetched: string; places: SavedPlace[] } | null> {
+  const res = await fetch('/places/google-places.json');
+  return res.ok ? res.json() : null;
+}
 export const getLayout = () => get<SiteLayout>('/api/layout');
 export async function putLayout(layout: SiteLayout): Promise<SiteLayout> {
   const res = await fetch('/api/layout', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(layout) });

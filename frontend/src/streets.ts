@@ -77,7 +77,7 @@ export async function streetMap(points: GroundPoint[], fallbackZ: number, materi
 }
 
 /** Ground height between known points: the nearest ones count most. */
-function heightAt(points: GroundPoint[], x: number, y: number, fallback: number): number {
+export function heightAt(points: GroundPoint[], x: number, y: number, fallback: number): number {
   let sum = fallback * 1e-6;
   let weight = 1e-6;
   for (const [px, py, pz] of points) {

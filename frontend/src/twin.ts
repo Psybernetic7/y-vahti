@@ -5,14 +5,30 @@ import { MapControls } from 'three/addons/controls/MapControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { aerialPhoto, type PhotoSource } from './aerial';
 import { groundZ } from './geo';
-import { streetMap, type GroundPoint } from './streets';
+import { heightAt, streetMap, type GroundPoint } from './streets';
 
 // The part of the scan that tools/ cropped, in local metres. Tile buildings are cut away inside it.
 const SCAN = { x0: -85, x1: 160, y0: -49, y1: 217 };
 const TILES = ['keskustori_tile1.glb', 'keskustori_tile2.glb', 'keskustori_tile3.glb', 'keskustori_tile4.glb'];
+const PHOTO = { x0: -1150, x1: 1150, y0: -1000, y1: 1300 }; // the same area as the street map
 const NIGHT = new THREE.Color(0x070d1c);
 const DAY = new THREE.Color(0x9fb4c8);
+
+/** Like groundZ, but at street level where that would give a roof or a tree top. */
+function streetZ(x: number, y: number): number {
+  const around: number[] = [];
+  for (let dx = -45; dx <= 45; dx += 7.5)
+    for (let dy = -45; dy <= 45; dy += 7.5) {
+      const [px, py] = [x + dx, y + dy];
+      if (px > SCAN.x0 && px < SCAN.x1 && py > SCAN.y0 && py < SCAN.y1) around.push(groundZ(px, py));
+    }
+  around.sort((a, b) => a - b);
+  const street = around[Math.floor(around.length * 0.15)];
+  const here = groundZ(x, y);
+  return Math.abs(here - street) < 1.5 ? here : street;
+}
 
 export class Twin {
   readonly renderer: THREE.WebGLRenderer;
@@ -29,7 +45,10 @@ export class Twin {
   private readonly fill = new THREE.MeshBasicMaterial({ color: 0x0c1526 });
   private readonly plain = new THREE.Mesh(new THREE.CircleGeometry(1800, 64), this.fill);
   private readonly bases: GroundPoint[] = []; // x, y and foot of every tile building
-  private night = 0.7;
+  private ground: THREE.Object3D = this.plain; // the plain ground, then the street map
+  private readonly photos: Partial<Record<PhotoSource, THREE.Mesh[]>> = {}; // around the scan, then the square itself
+  private aerial: PhotoSource | null = null;
+  night = 0.7; // 0-1, changed with setNight
   private readonly frame: ((dt: number, t: number) => void)[] = [];
 
   constructor(canvas: HTMLCanvasElement) {
@@ -137,16 +156,53 @@ export class Twin {
 
   /** Swaps the plain ground for the street map. Offline, the plain ground simply stays. */
   async loadStreets(): Promise<void> {
-    const inScan: GroundPoint[] = [];
-    for (let x = SCAN.x0; x <= SCAN.x1; x += 35) for (let y = SCAN.y0; y <= SCAN.y1; y += 38) inScan.push([x, y, groundZ(x, y)]);
-    const outside = this.bases.filter(([x, y]) => x < SCAN.x0 || x > SCAN.x1 || y < SCAN.y0 || y > SCAN.y1);
     try {
-      this.tiles.add(await streetMap([...outside, ...inScan], this.plain.position.z, this.fill));
-      this.plain.removeFromParent();
+      const streets = await streetMap(this.groundPoints(), this.plain.position.z, this.fill);
+      this.tiles.add(streets);
+      this.ground.removeFromParent();
+      this.ground = streets;
+      this.showGround();
       this.setNight(this.night);
     } catch (e) {
       console.warn('No street map, keeping the plain ground:', e); // e.g. offline at the venue
     }
+  }
+
+  /** Swaps the street map for an aerial photo, which loads the first time it is asked for; null brings the map back. */
+  async setAerial(source: PhotoSource | null): Promise<void> {
+    this.aerial = source;
+    if (source && !this.photos[source]) {
+      const points = this.groundPoints();
+      const outer = new THREE.MeshBasicMaterial({ clippingPlanes: this.fill.clippingPlanes, clipIntersection: true });
+      const inner = new THREE.MeshBasicMaterial();
+      // Google counts every tile, so the surroundings are coarser (zoom 16) and only the square is sharp (19)
+      const photo = await Promise.all([
+        aerialPhoto(source, PHOTO, 16, 60, (x, y) => heightAt(points, x, y, this.plain.position.z) - 0.3, outer),
+        aerialPhoto(source, SCAN, 19, 120, (x, y) => streetZ(x, y) - 0.05, inner),
+      ]);
+      if (!this.photos[source]) {
+        this.photos[source] = photo;
+        this.tileMaterials.push(outer, inner);
+        this.local.add(...photo);
+        this.setNight(this.night);
+      }
+    }
+    this.showGround();
+  }
+
+  /** Under the scan, the photo of the square sits a little lower, so it only fills the scan's holes. */
+  showGround(): void {
+    const photo = this.aerial && this.photos[this.aerial];
+    this.ground.visible = !photo;
+    for (const [, square] of Object.values(this.photos)) square.position.z = this.scan?.visible ? -1.5 : 0;
+    for (const meshes of Object.values(this.photos)) for (const m of meshes) m.visible = meshes === photo;
+  }
+
+  private groundPoints(): GroundPoint[] {
+    const inScan: GroundPoint[] = [];
+    for (let x = SCAN.x0; x <= SCAN.x1; x += 35) for (let y = SCAN.y0; y <= SCAN.y1; y += 38) inScan.push([x, y, streetZ(x, y)]);
+    const outside = this.bases.filter(([x, y]) => x < SCAN.x0 || x > SCAN.x1 || y < SCAN.y0 || y > SCAN.y1);
+    return [...outside, ...inScan];
   }
 
   /** 0 = the colours as scanned, 1 = deep night. */

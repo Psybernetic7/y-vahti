@@ -1,35 +1,46 @@
-// Warm Places on the map, and the trail of a Guided Route from Pole to Pole to the door.
+// Warm Places and other businesses on the map, and the trail of a Guided Route from Pole to Pole to the door.
 import * as THREE from 'three';
-import type { LiveState, WarmPlaceFeature } from './api';
-import { fromEN, groundZ, type XY } from './geo';
+import type { LiveState, SavedPlace, WarmPlaceFeature } from './api';
+import { fromEN, fromLonLat, groundZ, type XY } from './geo';
+import { openingNow, type Period } from './hours';
 import type { Lights } from './lights';
 import type { Twin } from './twin';
 
 const AMBER = new THREE.Color(0xffb454);
 const GAP_M = 3.5; // between the chevrons of the trail
 const MAX_CHEVRONS = 400;
+const MAX_BUSINESSES = 40; // labels at once, the nearest to the middle of the view
 
-type Place = { name: string; hours: string | null; at: XY; z: number; label: HTMLElement };
+type Place = { name: string; kind: string; hours: string | Period[] | null; shut: boolean; at: XY; z: number; label: HTMLElement; info: HTMLElement };
 
 export class Places {
-  private readonly places: Place[];
+  private readonly places: Place[]; // the Warm Places
+  private readonly businesses: Place[]; // the other saved places that have opening hours
   private readonly trail: THREE.InstancedMesh<THREE.ShapeGeometry, THREE.MeshBasicMaterial>;
   private steps: number[] = []; // metres from the start of the route, per chevron
   private key = '';
   private going = new Set<Place>();
+  private minute = ''; // that the labels were last written for
   showAll = false;
+  showBusinesses = false;
 
-  constructor(private readonly twin: Twin, private readonly lights: Lights, features: WarmPlaceFeature[], labels: HTMLElement) {
-    this.places = features.map(({ properties: p }) => {
-      const at = fromEN(p.e, p.n);
+  constructor(private readonly twin: Twin, private readonly lights: Lights, features: WarmPlaceFeature[], saved: SavedPlace[], labels: HTMLElement) {
+    const place = (className: string, name: string, kind: string, at: XY, from: SavedPlace | undefined, ownHours: string | null): Place => {
       const label = document.createElement('div');
-      label.className = 'place-label';
-      label.textContent = p.name;
-      label.title = p.opening_hours ?? 'Opening hours unknown';
-      if (!p.opening_hours) label.classList.add('unknown');
+      label.className = className;
+      label.textContent = name;
+      const info = document.createElement('small');
+      label.append(info);
       labels.append(label);
-      return { name: p.name, hours: p.opening_hours, at, z: groundZ(...at), label };
-    });
+      const hours = (typeof from?.hours === 'string' ? from.hours : from?.periods) ?? ownHours;
+      return { name, kind: (from?.kind ?? kind).replaceAll('_', ' ').toLowerCase(), hours, shut: !!from?.status?.startsWith('CLOSED'), at, z: groundZ(...at), label, info };
+    };
+    this.places = features.map(({ properties: p }) =>
+      place('place-label', p.name, p.kind, fromEN(p.e, p.n), saved.find((s) => s.in_our_warm_places?.source === p.source), p.opening_hours),
+    );
+    this.businesses = saved
+      .filter((s) => !s.in_our_warm_places && (s.periods || typeof s.hours === 'string'))
+      .map((s) => place('place-label business', s.name, '', fromLonLat(s.lon, s.lat), s, null));
 
     const s = new THREE.Shape(); // a chevron pointing along +x
     s.moveTo(-0.5, 0.8).lineTo(0.4, 0).lineTo(-0.5, -0.8).lineTo(0.1, -0.8).lineTo(1, 0).lineTo(0.1, 0.8);
@@ -45,7 +56,21 @@ export class Places {
     twin.onFrame((_, t) => this.animate(t));
   }
 
+  /** Writes on each label what kind of place it is and whether it is open at the time the viewer shows. */
+  private writeHours(timestamp: string): void {
+    const minute = timestamp.slice(0, 16);
+    if (minute === this.minute) return;
+    this.minute = minute;
+    for (const p of [...this.places, ...this.businesses]) {
+      const { open, words } = p.shut ? { open: false, words: 'closed for now' } : openingNow(p.hours, new Date(timestamp));
+      p.info.textContent = `${p.kind}, ${words}`;
+      p.label.classList.toggle('open', open === true);
+      p.label.classList.toggle('closed', open === false);
+    }
+  }
+
   set(state: LiveState): void {
+    this.writeHours(state.timestamp);
     const routes: XY[][] = [];
     const next = new Map<string, XY>();
     this.going.clear();
@@ -113,5 +138,9 @@ export class Places {
       p.label.classList.toggle('going', going);
       this.twin.pin(p.label, p.at[0], p.at[1], p.z + 5, going || this.showAll);
     }
+    const { x, z } = this.twin.controls.target;
+    const far = (p: Place) => Math.hypot(p.at[0] - x, p.at[1] + z);
+    if (this.showBusinesses) this.businesses.sort((a, b) => far(a) - far(b));
+    this.businesses.forEach((p, i) => this.twin.pin(p.label, p.at[0], p.at[1], p.z + 5, this.showBusinesses && i < MAX_BUSINESSES));
   }
 }

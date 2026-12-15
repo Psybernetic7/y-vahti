@@ -1,21 +1,30 @@
-// Poles, the light they cast, and the arrows of a Guided Route.
+// Street lamps and Poles, the light they cast, and the arrows of a Guided Route.
 import { SplatEdit, SplatEditRgbaBlendMode, SplatEditSdf, SplatEditSdfType } from '@sparkjsdev/spark';
 import * as THREE from 'three';
 import type { LightCommand, LiveState, PoleFeature } from './api';
-import { fromEN, groundZ, type XY } from './geo';
+import site from '../../geodata/lamps.json';
+import { fromEN, fromLonLat, groundZ, type XY } from './geo';
+import type { P } from './stall';
 import type { Twin } from './twin';
 
-const AMBER = new THREE.Color(0xffb454);
-const WHITE = new THREE.Color(0xdfeaff);
-const IDLE = new THREE.Color(0x6fd3ee);
+// What the colours of a lamp mean
+const AMBER = new THREE.Color(0xffb454); // the system lit it: steady over a person in Check-in or Patrol Alert, pulsing along a Guided Route
+const WHITE = new THREE.Color(0xdfeaff); // for the backend's "neutral_white", which it does not send yet
+const LAMP = new THREE.Color(0xffd9a6); // a street lamp on an ordinary night
+type Lamp = { pole_id: string | null; lights: number[][]; foot?: number[] }; // foot: a tram mast, its light is on an arm
+const lamps: Lamp[] = site.lamps;
+/** Entries of poles.geojson where the scan shows nothing to hang anything on. */
+const NO_POLE = new Set([...site.not_lamps.tree, ...site.not_lamps.nothing_clear]);
 
 type Pole = {
-  id: string;
+  id: string; // empty for a street lamp the backend does not know
+  lamp: boolean; // false for flagpoles and the like: those have no light of their own
   x: number;
   y: number;
   z: number; // ground
   height: number;
-  halo: THREE.Sprite;
+  halo: THREE.SpriteMaterial;
+  halos: THREE.Sprite[]; // one for each light of the lamp
   pool: THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
   arrow: THREE.Group;
   level: number; // current brightness 0-1, eased towards the command
@@ -50,7 +59,8 @@ function arrowShape(): THREE.ShapeGeometry {
 
 export class Lights {
   readonly group = new THREE.Group();
-  private readonly poles = new Map<string, Pole>();
+  private readonly poles = new Map<string, Pole>(); // by id
+  private readonly lit: Pole[] = []; // the Poles and the lamps without an id
   private commands = new Map<string, LightCommand>();
   private step = new Map<string, number>(); // place of each Pole in its Guided Route
   private readonly edit = new SplatEdit({
@@ -60,18 +70,22 @@ export class Lights {
   });
   private readonly spots: SplatEditSdf[] = [];
 
-  constructor(twin: Twin, features: PoleFeature[]) {
+  constructor(private readonly twin: Twin, features: PoleFeature[]) {
     const glow = glowTexture();
     const disc = new THREE.CircleGeometry(1, 40);
     const arrow = arrowShape();
-    for (const { properties: p } of features) {
-      const [x, y] = fromEN(p.e, p.n);
+    const add = (id: string, spot: XY, height: number, lamp: Lamp | undefined) => {
+      // The scan shows where a lamp's lights are, so its middle is more exact than the Pole's own position
+      const heads: P[] = (lamp?.lights ?? []).map(([lon, lat, up]) => [...fromLonLat(lon, lat), up]);
+      const [x, y] = lamp?.foot ? fromLonLat(lamp.foot[0], lamp.foot[1]) : heads.length ? [0, 1].map((k) => heads.reduce((s, h) => s + h[k], 0) / heads.length) : spot;
       const z = groundZ(x, y);
-      const halo = new THREE.Sprite(
-        new THREE.SpriteMaterial({ map: glow, color: IDLE, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }),
-      );
-      halo.position.set(x, y, z + p.height_m);
-      halo.renderOrder = 12;
+      const halo = new THREE.SpriteMaterial({ map: glow, color: LAMP, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+      const halos = (heads.length ? heads : [[x, y, height] as P]).map(([hx, hy, up]) => {
+        const s = new THREE.Sprite(halo);
+        s.position.set(hx, hy, z + up);
+        s.renderOrder = 12;
+        return s;
+      });
       const pool = new THREE.Mesh(
         disc,
         new THREE.MeshBasicMaterial({ map: glow, color: AMBER, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }),
@@ -89,9 +103,14 @@ export class Lights {
       arrows.add(head);
       arrows.position.set(x, y, z + 0.3);
       arrows.visible = false;
-      this.group.add(halo, pool, arrows);
-      this.poles.set(p.pole_id, { id: p.pole_id, x, y, z, height: p.height_m, halo, pool, arrow: arrows, level: 0 });
-    }
+      this.group.add(...halos, pool, arrows);
+      const pole = { id, lamp: !!heads.length, x, y, z, height, halo, halos, pool, arrow: arrows, level: 0 };
+      this.lit.push(pole);
+      if (id) this.poles.set(id, pole);
+    };
+    for (const { properties: p } of features)
+      add(p.pole_id, fromEN(p.e, p.n), p.height_m, lamps.find((l) => l.pole_id === p.pole_id));
+    for (const l of lamps) if (!l.pole_id) add('', [0, 0], 0, l);
     twin.local.add(this.group);
     // Lit Poles also brighten the scan itself around them
     for (let i = 0; i < 12; i++) {
@@ -107,8 +126,9 @@ export class Lights {
     return this.poles.get(id);
   }
 
-  all(): Pole[] {
-    return [...this.poles.values()];
+  /** Poles that a Sensor Unit can hang on. */
+  mounts(): Pole[] {
+    return [...this.poles.values()].filter((p) => !NO_POLE.has(p.id));
   }
 
   set(state: LiveState): void {
@@ -127,7 +147,8 @@ export class Lights {
 
   private animate(dt: number, t: number): void {
     let spot = 0;
-    for (const p of this.poles.values()) {
+    const dark = this.twin.night;
+    for (const p of this.lit) {
       const c = this.commands.get(p.id);
       let want = c && c.mode !== 'off' ? c.brightness / 100 : 0;
       if (c?.mode === 'pulse_guide') {
@@ -138,11 +159,16 @@ export class Lights {
       p.level += (want - p.level) * Math.min(1, dt * 10);
       const on = p.level > 0.01;
       const colour = c?.color === 'neutral_white' ? WHITE : AMBER;
-      p.halo.material.color.copy(on ? colour : IDLE);
-      p.halo.material.opacity = on ? 0.5 + 0.5 * p.level : 0.5;
-      p.halo.scale.setScalar(on ? 3 + 5 * p.level : 1.6);
-      p.pool.material.color.copy(colour);
-      p.pool.material.opacity = 0.55 * p.level;
+      const usual = p.lamp ? dark : 0; // street lamps glow at night, the other Poles only when the system lights them
+      p.halo.color.copy(on ? colour : LAMP);
+      p.halo.opacity = Math.max(0.85 * usual, (p.lamp ? 0.85 : 1) * p.level);
+      for (const s of p.halos) {
+        s.visible = p.halo.opacity > 0;
+        s.scale.setScalar(1.3 + (p.lamp ? 0.9 : 5) * p.level);
+      }
+      p.pool.material.color.copy(on ? colour : LAMP);
+      p.pool.material.opacity = Math.max(0.2 * usual, 0.55 * p.level);
+      p.pool.visible = p.pool.material.opacity > 0;
       (p.arrow.children[0] as THREE.Mesh<THREE.ShapeGeometry, THREE.MeshBasicMaterial>).material.opacity = 0.4 + 0.6 * p.level;
       if (on && spot < this.spots.length) {
         const s = this.spots[spot++];

@@ -1,4 +1,5 @@
-import { connectLive, getPoles, getWarmPlaces } from './api';
+import type { PhotoSource } from './aerial';
+import { connectLive, getPoles, getSavedPlaces, getWarmPlaces } from './api';
 import { Editor } from './editor';
 import { loadGround } from './geo';
 import { Hud } from './hud';
@@ -19,7 +20,35 @@ let places: Places | null = null;
 if (import.meta.env.DEV) Object.assign(window, { twin, tracks, getLights: () => lights });
 
 input('night').oninput = () => twin.setNight(Number(input('night').value));
-input('show-scan').onchange = () => twin.scan && (twin.scan.visible = input('show-scan').checked);
+input('show-scan').onchange = () => {
+  if (!twin.scan) return;
+  twin.scan.visible = input('show-scan').checked;
+  twin.showGround();
+};
+const ground = document.getElementById('ground') as HTMLSelectElement;
+ground.onchange = async () => {
+  const source = ground.value === 'map' ? null : (ground.value as PhotoSource);
+  if (source) hud.loading('Loading aerial photo…');
+  try {
+    await twin.setAerial(source);
+    hud.loading('');
+  } catch (e) {
+    ground.value = 'map';
+    await twin.setAerial(null);
+    hud.loading((e as Error).message);
+  }
+  for (const s of ['mapbox', 'google']) document.getElementById(`${s}-credit`)!.hidden = ground.value !== s;
+  if (ground.value === 'google') await showGoogleCredit();
+};
+
+/** The credit line that Google asks for, and how many calls its photo has taken today. */
+async function showGoogleCredit(): Promise<void> {
+  const r = await fetch('/google/credit');
+  if (!r.ok) return hud.loading(await r.text());
+  const { copyright, calls } = await r.json();
+  document.getElementById('google-copyright')!.textContent = copyright;
+  document.getElementById('google-calls')!.textContent = `Google calls today: ${calls}`;
+}
 input('show-tiles').onchange = () => (twin.tiles.visible = input('show-tiles').checked);
 input('show-poles').onchange = () => lights && (lights.group.visible = input('show-poles').checked);
 hud.onFocus = (id) => {
@@ -40,14 +69,23 @@ setInterval(() => {
 /** Poles, Warm Places and the layout editor, once the backend answers. */
 async function addSite(): Promise<void> {
   if (lights) return;
-  const [poles, warm] = await Promise.all([getPoles(), getWarmPlaces()]);
+  const [poles, warm, saved] = await Promise.all([getPoles(), getWarmPlaces(), getSavedPlaces()]);
   if (lights) return;
   lights = new Lights(twin, poles);
-  places = new Places(twin, lights, warm, document.getElementById('labels')!);
+  places = new Places(twin, lights, warm, saved?.places ?? [], document.getElementById('labels')!);
+  if (saved) document.getElementById('hours-credit')!.textContent = `Opening hours: Google Maps, ${new Date(saved.fetched).toLocaleDateString('en-GB')}`;
+  input('show-businesses').disabled = !saved;
+  showPlaces();
   await new Editor(twin, lights).load();
 }
 
-input('show-places').onchange = () => places && (places.showAll = input('show-places').checked);
+function showPlaces(): void {
+  if (!places) return;
+  places.showAll = input('show-places').checked;
+  places.showBusinesses = input('show-businesses').checked;
+  document.getElementById('hours-credit')!.hidden = !places.showAll && !places.showBusinesses;
+}
+input('show-places').onchange = input('show-businesses').onchange = showPlaces;
 
 connectLive(
   (s) => {

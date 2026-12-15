@@ -4,6 +4,13 @@ import type { Incident, Stage } from './api';
 import { fromLonLat, groundZ } from './geo';
 import type { Twin } from './twin';
 
+/**
+ * What the colours of a person mean. The number on the label is the Freeze-Risk Score.
+ * - Yellow, Check-in: the lamp above brightens and a speaker asks if they are okay.
+ * - Red, Patrol Alert: the Operator is asked to send a Patrol.
+ * - Light blue, Normal: nothing to do. Not seen in practice, because the backend sends only people above Normal.
+ * The cards and labels use the same colours: --ice, --amber and --red in style.css. Lamps: see lights.ts.
+ */
 export const STAGE_COLOUR: Record<Stage, number> = { NORMAL: 0x6fd3ee, CHECK_IN: 0xffc24a, PATROL_ALERT: 0xff5a4f };
 
 type Marker = { root: THREE.Group; body: THREE.Mesh; ring: THREE.Mesh; material: THREE.MeshBasicMaterial; label: HTMLElement; to: THREE.Vector3 };

@@ -1,33 +1,38 @@
-// Placing market stalls and Sensor Units. The backend keeps the layout (PUT /api/layout), and its
+// Placing Sensor Units on the Christmas market. The backend keeps the layout (PUT /api/layout), and its
 // simulator only detects people where a placed Sensor Unit can see them.
 import * as THREE from 'three';
 import { getLayout, putLayout, type SensorUnit, type SiteLayout, type Stall } from './api';
 import { fromLonLat, groundZ, headingOf, toLonLat, turnOf, type XY } from './geo';
 import type { Lights } from './lights';
+import market from '../../geodata/market-2026.json';
+import { along, marketScenery } from './scenery';
 import { stallModel } from './stall';
 import type { Twin } from './twin';
 
 const ICE = 0x6fd3ee;
-const SNAP_M = 10; // how close the pointer must be to a Pole or stall to mount on it
-const STALL = { width_m: 3, depth_m: 2.5, height_m: 2.8 };
-const UNIT = { height_m: 2.5, range_m: 6, fov_deg: 120 };
+const SNAP_PX = 28; // how close the pointer must be to something on screen to mount on it
+const SNAP_M = 6; // or else, how close on the ground
+const UNIT = { range_m: 6, fov_deg: 120 };
+const PICK_MOUNT = 'Click a lamp, Pole, stall, gate or fence to mount it on.';
+const POLE_UNIT_M = 3.5; // out of reach, below the lights
 
-type Mode = 'look' | 'stall' | 'unit';
-type Mount = { id: string; at: XY };
+type Mode = 'look' | 'unit';
+/** Something a Sensor Unit can hang on: an upright at `at`, with the unit `up` metres above the ground. */
+type Mount = { id: string; at: XY; up: number; top: number; stall?: Stall };
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 export class Editor {
-  private layout: SiteLayout = { stalls: [], sensor_units: [] };
+  private layout: SiteLayout = { stalls: market.stalls, sensor_units: [] };
   private readonly items = new THREE.Group();
+  private readonly scenery = marketScenery();
   private ghost: THREE.Object3D | null = null;
   private mode: Mode = 'look';
-  private turn = 0; // of the next stall, degrees from north
   private mount: Mount | null = null; // chosen for the next Sensor Unit, now being aimed
   private selected: string | null = null;
   private down: [number, number] | null = null;
 
   constructor(private readonly twin: Twin, private readonly lights: Lights) {
-    twin.local.add(this.items);
+    twin.local.add(this.items, this.scenery);
     const canvas = twin.renderer.domElement;
     canvas.addEventListener('pointerdown', (e) => (this.down = [e.clientX, e.clientY]));
     canvas.addEventListener('pointermove', (e) => this.hover(e));
@@ -42,12 +47,10 @@ export class Editor {
       if (e.key === 'q' || e.key === 'e') this.rotate(e.key === 'q' ? -15 : 15);
       if (e.key === 'Delete') this.remove();
     });
-    $('place-stall').onclick = () => this.setMode(this.mode === 'stall' ? 'look' : 'stall');
     $('place-unit').onclick = () => this.setMode(this.mode === 'unit' ? 'look' : 'unit');
     $('turn-left').onclick = () => this.rotate(-15);
     $('turn-right').onclick = () => this.rotate(15);
     $('delete-item').onclick = () => this.remove();
-    $('place-market').onclick = () => void this.placeMarket();
     $('export-layout').onclick = () => this.download();
     $('clear-layout').onclick = () => this.clear();
     $('clear-layout').onblur = () => this.askClear(false);
@@ -57,9 +60,14 @@ export class Editor {
     };
   }
 
+  /** The market always stands where the organisers' map has it; only the Sensor Units are the user's. */
   async load(): Promise<void> {
-    this.layout = await getLayout();
+    const saved = await getLayout();
+    const same = saved.stalls.length === market.stalls.length && market.stalls.every((m) => saved.stalls.some((s) => sameStall(s, m)));
+    const old = saved.stalls.map((s) => s.stall_id).filter((id) => !market.stalls.some((m) => m.stall_id === id));
+    this.layout = { stalls: market.stalls, sensor_units: saved.sensor_units.filter((u) => !old.includes(u.mount_id)) };
     this.draw();
+    if (!same) await this.save(this.layout); // the backend needs the huts too: sensors hang on them
   }
 
   private setMode(mode: Mode): void {
@@ -92,53 +100,66 @@ export class Editor {
     return at;
   }
 
-  private nearestMount(at: XY): Mount | null {
-    const mounts: Mount[] = [
-      ...this.lights.all().map((p) => ({ id: p.id, at: [p.x, p.y] as XY })),
-      ...this.layout.stalls.map((s) => ({ id: s.stall_id, at: fromLonLat(s.lon, s.lat) })),
-    ];
-    const far = (m: Mount) => Math.hypot(m.at[0] - at[0], m.at[1] - at[1]);
-    const best = mounts.sort((a, b) => far(a) - far(b))[0];
-    return best && far(best) <= SNAP_M ? best : null;
+  /** What the pointer is on: a Pole, gate or fence right under it, else a stall, else whatever is near on the ground. */
+  private nearestMount(e: PointerEvent, at: XY | null): Mount | null {
+    const thin: Mount[] = this.lights.mounts().map((p) => ({ id: p.id, at: [p.x, p.y], up: POLE_UNIT_M, top: p.height }));
+    for (const s of market.scenery) if (s.id) thin.push({ id: s.id, at: fromLonLat(s.lon, s.lat), up: 3, top: s.height_m });
+    for (const f of market.fences) for (const p of f.lines.flatMap((l) => along(l, 1.2))) thin.push({ id: f.id, at: [p[0], p[1]], up: f.height_m, top: f.height_m });
+    const pixels = (m: Mount) => {
+      const z = groundZ(...m.at);
+      const [a, b] = [z, z + m.top].map((h) => this.twin.world(...m.at, h).project(this.twin.camera));
+      if (a.z > 1 || b.z > 1) return Infinity;
+      const [ax, ay, bx, by] = [a.x, -a.y, b.x, -b.y].map((v, i) => ((v + 1) / 2) * (i % 2 ? innerHeight : innerWidth));
+      const [dx, dy] = [bx - ax, by - ay];
+      const s = Math.min(1, Math.max(0, ((e.clientX - ax) * dx + (e.clientY - ay) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.hypot(ax + s * dx - e.clientX, ay + s * dy - e.clientY);
+    };
+    const closest = (mounts: Mount[], far: (m: Mount) => number, limit: number) => {
+      const best = mounts.map((m) => ({ m, d: far(m) })).sort((a, b) => a.d - b.d)[0];
+      return best && best.d <= limit ? best.m : null;
+    };
+    const stalls: Mount[] = this.layout.stalls.map((s) => ({ id: s.stall_id, at: fromLonLat(s.lon, s.lat), up: Math.min(2.5, s.height_m), top: s.height_m, stall: s }));
+    const hit = this.pick(e);
+    return (
+      closest(thin, pixels, hit ? SNAP_PX / 2 : SNAP_PX) ??
+      stalls.find((m) => m.id === hit) ??
+      (at && closest([...thin, ...stalls], (m) => Math.hypot(m.at[0] - at[0], m.at[1] - at[1]), SNAP_M))
+    );
   }
 
-  private stallAt(at: XY): Stall {
-    const [lon, lat] = toLonLat(at);
-    return { stall_id: freeId('STALL', this.layout.stalls.map((s) => s.stall_id)), lon, lat, heading_deg: this.turn, ...STALL };
+  /** The id of the stall or Sensor Unit under the pointer. */
+  private pick(e: PointerEvent): string | null {
+    let hit: THREE.Object3D | null = this.ray(e).intersectObjects(this.items.children, true)[0]?.object ?? null;
+    while (hit && !hit.userData.id) hit = hit.parent;
+    return hit?.userData.id ?? null;
   }
 
   private unitAt(mount: Mount, towards: XY): SensorUnit {
-    const [lon, lat] = toLonLat(mount.at);
     const heading_deg = headingOf(mount.at, towards);
-    return { unit_id: freeId('UNIT', this.layout.sensor_units.map((u) => u.unit_id)), mount_id: mount.id, lon, lat, heading_deg, ...UNIT };
+    const [lon, lat] = toLonLat(mount.stall ? wallOf(mount.stall, towards) : mount.at);
+    return { unit_id: freeId('UNIT', this.layout.sensor_units.map((u) => u.unit_id)), mount_id: mount.id, lon, lat, height_m: mount.up, heading_deg, ...UNIT };
   }
 
   private hover(e: PointerEvent): void {
     if (this.mode === 'look' || e.buttons) return;
     const at = this.ground(e);
-    if (!at) return this.setGhost(null);
-    if (this.mode === 'stall') return this.setGhost(stallShape(this.stallAt(at), true));
-    const mount = this.mount ?? this.nearestMount(at);
-    this.setGhost(mount ? unitShape(this.unitAt(mount, at), true) : null);
+    const mount = this.mount ?? this.nearestMount(e, at);
+    if (!this.mount) $('layout-note').textContent = mount ? `Click to mount it on ${mount.id}.` : PICK_MOUNT;
+    this.setGhost(mount && unitShape(this.unitAt(mount, at ?? mount.at), true));
   }
 
   private click(e: PointerEvent): void {
     const at = this.ground(e);
-    if (this.mode === 'stall' && at) {
-      void this.save({ ...this.layout, stalls: [...this.layout.stalls, this.stallAt(at)] });
-    } else if (this.mode === 'unit' && at) {
-      if (!this.mount) {
-        this.mount = this.nearestMount(at);
-        this.draw();
-        return;
-      }
+    if (this.mode === 'unit' && !this.mount) {
+      this.mount = this.nearestMount(e, at);
+      this.draw();
+    } else if (this.mode === 'unit' && this.mount && at) {
       const unit = this.unitAt(this.mount, at);
       this.mount = null;
       void this.save({ ...this.layout, sensor_units: [...this.layout.sensor_units, unit] });
     } else if (this.mode === 'look') {
-      let hit: THREE.Object3D | null = this.ray(e).intersectObjects(this.items.children, true)[0]?.object ?? null;
-      while (hit && !hit.userData.id) hit = hit.parent;
-      this.selected = hit?.userData.id ?? null;
+      const id = this.pick(e);
+      this.selected = this.layout.sensor_units.some((u) => u.unit_id === id) ? id : null; // the huts stay put
       this.draw();
     }
   }
@@ -146,48 +167,29 @@ export class Editor {
   // --- changes -------------------------------------------------------------------
 
   private rotate(by: number): void {
-    const turned = (h: number) => (h + by + 360) % 360;
-    if (this.mode === 'stall') {
-      this.turn = turned(this.turn);
-      return;
-    }
     if (!this.selected) return;
-    void this.save({
-      stalls: this.layout.stalls.map((s) => (s.stall_id === this.selected ? { ...s, heading_deg: turned(s.heading_deg) } : s)),
-      sensor_units: this.layout.sensor_units.map((u) => (u.unit_id === this.selected ? { ...u, heading_deg: turned(u.heading_deg) } : u)),
-    });
+    const turned = (u: SensorUnit) => ({ ...u, heading_deg: (u.heading_deg + by + 360) % 360 });
+    void this.save({ ...this.layout, sensor_units: this.layout.sensor_units.map((u) => (u.unit_id === this.selected ? turned(u) : u)) });
   }
 
   private remove(): void {
     const id = this.selected;
     if (!id) return;
     this.selected = null;
-    // A Sensor Unit goes with the stall it hangs on
-    void this.save({
-      stalls: this.layout.stalls.filter((s) => s.stall_id !== id),
-      sensor_units: this.layout.sensor_units.filter((u) => u.unit_id !== id && u.mount_id !== id),
-    });
+    void this.save({ ...this.layout, sensor_units: this.layout.sensor_units.filter((u) => u.unit_id !== id) });
   }
 
-  /** Adds the Christmas market's huts where the organisers' map has them. Everything else stays. */
-  private async placeMarket(): Promise<void> {
-    const { default: market } = await import('../../geodata/market-2026.json');
-    const own = this.layout.stalls.filter((s) => !market.stalls.some((m) => m.stall_id === s.stall_id));
-    this.setMode('look');
-    await this.save({ ...this.layout, stalls: [...own, ...market.stalls] });
-  }
-
-  /** Removes everything, on the second click: there is no undo. */
+  /** Removes every Sensor Unit, on the second click: there is no undo. The market stays. */
   private clear(): void {
     if (!$('clear-layout').classList.contains('confirm')) return this.askClear(true);
     this.setMode('look');
-    void this.save({ stalls: [], sensor_units: [] });
+    void this.save({ ...this.layout, sensor_units: [] });
   }
 
   private askClear(asking: boolean): void {
-    const n = this.layout.stalls.length + this.layout.sensor_units.length;
+    const n = this.layout.sensor_units.length;
     $('clear-layout').classList.toggle('confirm', asking);
-    $('clear-layout').textContent = asking ? `Remove all ${n}?` : 'Clear layout';
+    $('clear-layout').textContent = asking ? `Remove ${n} sensor${n > 1 ? 's' : ''}?` : 'Clear layout';
   }
 
   private async save(next: SiteLayout): Promise<void> {
@@ -222,33 +224,41 @@ export class Editor {
 
   private draw(): void {
     for (const c of [...this.items.children]) dispose(c);
-    for (const s of this.layout.stalls) this.items.add(stallShape(s, s.stall_id === this.selected));
+    for (const s of this.layout.stalls) this.items.add(stallShape(s));
     for (const u of this.layout.sensor_units) this.items.add(unitShape(u, u.unit_id === this.selected));
+    this.items.updateWorldMatrix(true, true); // a click can come before the next frame
 
-    $('place-stall').setAttribute('aria-pressed', String(this.mode === 'stall'));
     $('place-unit').setAttribute('aria-pressed', String(this.mode === 'unit'));
     const unit = this.layout.sensor_units.find((u) => u.unit_id === this.selected);
     $('selected').hidden = !this.selected;
-    $('selected-name').textContent = this.selected ? this.selected + (unit ? ` on ${unit.mount_id}` : '') : '';
-    $('unit-range-row').hidden = !unit;
+    $('selected-name').textContent = unit ? `${unit.unit_id} on ${unit.mount_id}` : '';
     if (unit) $<HTMLInputElement>('unit-range').value = String(unit.range_m);
 
-    $('clear-layout').hidden = !this.layout.stalls.length && !this.layout.sensor_units.length;
-    this.askClear(false);
-
     const n = this.layout.sensor_units.length;
-    const tip = $('clear-layout').hidden ? '' : ' Click a placed item to turn or delete it.';
+    $<HTMLButtonElement>('clear-layout').disabled = !n;
+    this.askClear(false);
     $('layout-note').textContent =
-      this.mode === 'stall'
-        ? 'Click the square to place a stall. Q and E turn it, Esc stops.'
-        : this.mode === 'unit'
-          ? this.mount
-            ? `On ${this.mount.id}. Point where it should look, then click.`
-            : 'Click a Pole or a stall to mount it on.'
-          : n
-            ? `Only the ${n} placed Sensor Unit${n > 1 ? 's' : ''} can detect people.${tip}`
-            : `No Sensor Units placed yet, so every Pole counts as one with a 25 m range.${tip}`;
+      this.mode === 'unit'
+        ? this.mount
+          ? `On ${this.mount.id}. Point where it should look, then click.`
+          : PICK_MOUNT
+        : n
+          ? `Only the ${n} placed Sensor Unit${n > 1 ? 's' : ''} can detect people. Click one to turn or delete it.`
+          : 'No Sensor Units placed yet, so every Pole counts as one with a 25 m range.';
   }
+}
+
+const sameStall = (a: Stall, b: Stall): boolean => (Object.keys(b) as (keyof Stall)[]).every((k) => a[k] === b[k]);
+
+/** The spot on a stall's wall on the side of `towards`. */
+function wallOf(s: Stall, towards: XY): XY {
+  const [x, y] = fromLonLat(s.lon, s.lat);
+  const turn = turnOf(s.heading_deg);
+  const [dx, dy] = [towards[0] - x, towards[1] - y];
+  // In the stall's own directions: along its front, and out of it
+  const [along, out] = [dx * Math.cos(turn) + dy * Math.sin(turn), dy * Math.cos(turn) - dx * Math.sin(turn)];
+  const k = Math.min(s.width_m / 2 / (Math.abs(along) || 1e-9), s.depth_m / 2 / (Math.abs(out) || 1e-9), 1);
+  return [x + dx * k, y + dy * k];
 }
 
 function freeId(prefix: string, taken: string[]): string {
@@ -261,7 +271,7 @@ function freeId(prefix: string, taken: string[]): string {
 function dispose(o: THREE.Object3D): void {
   o.removeFromParent();
   o.traverse((c) => {
-    // Stall models share their geometry; only their selection outline is their own
+    // Stall models share their geometry
     if (c instanceof THREE.LineSegments || (c instanceof THREE.Mesh && !c.userData.shared)) {
       c.geometry.dispose();
       (c.material as THREE.Material).dispose();
@@ -269,17 +279,12 @@ function dispose(o: THREE.Object3D): void {
   });
 }
 
-function stallShape(s: Stall, bright: boolean): THREE.Object3D {
+function stallShape(s: Stall): THREE.Object3D {
   const g = stallModel(s.stall_id, s.width_m, s.depth_m, s.height_m);
   const [x, y] = fromLonLat(s.lon, s.lat);
   g.position.set(x, y, groundZ(x, y));
   g.rotation.z = turnOf(s.heading_deg);
   g.userData.id = s.stall_id;
-  if (bright) {
-    const box = new THREE.BoxGeometry(s.width_m + 0.6, s.depth_m + 0.6, s.height_m + 0.1).translate(0, 0, s.height_m / 2);
-    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({ color: ICE })));
-    box.dispose();
-  }
   return g;
 }
 
