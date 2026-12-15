@@ -1,0 +1,21 @@
+{
+  "additionalProperties": false,
+  "description": "POST /api/demo/speed: how many engine seconds pass per real second.",
+  "properties": {
+    "speed": {
+      "examples": [
+        60
+      ],
+      "exclusiveMinimum": 0,
+      "maximum": 600,
+      "title": "Speed",
+      "type": "number"
+    }
+  },
+  "required": [
+    "speed"
+  ],
+  "title": "DemoSpeed",
+  "type": "object",
+  "$id": "https://github.com/Psybernetic7/y-vahti/schemas/demo-speed.schema.json"
+}

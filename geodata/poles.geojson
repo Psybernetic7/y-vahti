@@ -1,0 +1,839 @@
+{
+ "type": "FeatureCollection",
+ "source": "scan-detected",
+ "description": "Pole candidates detected automatically in the Reality Twin scan (isolated vertical structures 5-12 m tall), georeferenced with geodata/realitytwin-to-epsg3067.json. Unverified: includes tram overhead-line masts and possibly flagpoles. Replace with official Pole data if the organisers supply it. Coordinates are WGS84; e/n are EPSG:3067.",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7617634,
+     61.4996044
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_01",
+    "e": 327664.75,
+    "n": 6822719.12,
+    "height_m": 6.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7618899,
+     61.4995176
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_02",
+    "e": 327671.0,
+    "n": 6822709.12,
+    "height_m": 9.5
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7584287,
+     61.4993544
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_03",
+    "e": 327486.0,
+    "n": 6822700.12,
+    "height_m": 5.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7614374,
+     61.4993945
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_04",
+    "e": 327646.25,
+    "n": 6822696.62,
+    "height_m": 7.3
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7609142,
+     61.4992967
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_05",
+    "e": 327617.88,
+    "n": 6822687.12,
+    "height_m": 5.6
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.761241,
+     61.4993179
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_06",
+    "e": 327635.38,
+    "n": 6822688.62,
+    "height_m": 5.7
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7597143,
+     61.4991738
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_07",
+    "e": 327553.38,
+    "n": 6822676.62,
+    "height_m": 8.4
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7608091,
+     61.4992223
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_08",
+    "e": 327611.88,
+    "n": 6822679.12,
+    "height_m": 5.7
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.761328,
+     61.4992481
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_09",
+    "e": 327639.62,
+    "n": 6822680.62,
+    "height_m": 5.9
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7597591,
+     61.4990356
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_10",
+    "e": 327555.0,
+    "n": 6822661.12,
+    "height_m": 8.3
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7608571,
+     61.4990752
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_11",
+    "e": 327613.62,
+    "n": 6822662.62,
+    "height_m": 5.5
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7598058,
+     61.4988795
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_12",
+    "e": 327556.62,
+    "n": 6822643.62,
+    "height_m": 8.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7618137,
+     61.4988733
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_13",
+    "e": 327663.38,
+    "n": 6822637.62,
+    "height_m": 7.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7598597,
+     61.4987235
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_14",
+    "e": 327558.62,
+    "n": 6822626.12,
+    "height_m": 8.4
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7618612,
+     61.4987307
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_15",
+    "e": 327665.12,
+    "n": 6822621.62,
+    "height_m": 6.7
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7595793,
+     61.4985506
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_16",
+    "e": 327542.75,
+    "n": 6822607.62,
+    "height_m": 8.1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7623733,
+     61.4986665
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_17",
+    "e": 327692.0,
+    "n": 6822613.12,
+    "height_m": 11.3
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7623954,
+     61.4986131
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_18",
+    "e": 327692.88,
+    "n": 6822607.12,
+    "height_m": 5.7
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7596219,
+     61.4984124
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_19",
+    "e": 327544.25,
+    "n": 6822592.12,
+    "height_m": 8.1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7604676,
+     61.4981899
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_20",
+    "e": 327588.0,
+    "n": 6822565.12,
+    "height_m": 10.1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.760927,
+     61.4982233
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_21",
+    "e": 327612.62,
+    "n": 6822567.62,
+    "height_m": 10.1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7613866,
+     61.4982567
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_22",
+    "e": 327637.25,
+    "n": 6822570.12,
+    "height_m": 10.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7598238,
+     61.4981431
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_23",
+    "e": 327553.5,
+    "n": 6822561.62,
+    "height_m": 12.0
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7598379,
+     61.4980986
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_24",
+    "e": 327554.0,
+    "n": 6822556.62,
+    "height_m": 12.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7600011,
+     61.4981563
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_25",
+    "e": 327563.0,
+    "n": 6822562.62,
+    "height_m": 10.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7598542,
+     61.498054
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_26",
+    "e": 327554.62,
+    "n": 6822551.62,
+    "height_m": 12.1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.759866,
+     61.4980094
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_27",
+    "e": 327555.0,
+    "n": 6822546.62,
+    "height_m": 12.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.75988,
+     61.4979648
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_28",
+    "e": 327555.5,
+    "n": 6822541.62,
+    "height_m": 12.0
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7598963,
+     61.4979202
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_29",
+    "e": 327556.12,
+    "n": 6822536.62,
+    "height_m": 12.1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7614895,
+     61.4979446
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_30",
+    "e": 327641.0,
+    "n": 6822535.12,
+    "height_m": 10.3
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7601097,
+     61.4978355
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_31",
+    "e": 327567.0,
+    "n": 6822526.62,
+    "height_m": 10.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7605691,
+     61.4978689
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_32",
+    "e": 327591.62,
+    "n": 6822529.12,
+    "height_m": 10.1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7610311,
+     61.4979023
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_33",
+    "e": 327616.38,
+    "n": 6822531.62,
+    "height_m": 10.1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7614725,
+     61.4978589
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_34",
+    "e": 327639.62,
+    "n": 6822525.62,
+    "height_m": 11.0
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7619405,
+     61.4979014
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_35",
+    "e": 327664.75,
+    "n": 6822529.12,
+    "height_m": 11.0
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7623952,
+     61.4979347
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_36",
+    "e": 327689.12,
+    "n": 6822531.62,
+    "height_m": 11.1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7596069,
+     61.4977202
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_37",
+    "e": 327539.62,
+    "n": 6822515.12,
+    "height_m": 11.0
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7599868,
+     61.4977517
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_38",
+    "e": 327560.0,
+    "n": 6822517.62,
+    "height_m": 11.1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7605024,
+     61.4977864
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_39",
+    "e": 327587.62,
+    "n": 6822520.12,
+    "height_m": 11.0
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7610109,
+     61.4978254
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_40",
+    "e": 327614.88,
+    "n": 6822523.12,
+    "height_m": 11.0
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7590866,
+     61.4976853
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_41",
+    "e": 327511.75,
+    "n": 6822512.62,
+    "height_m": 11.0
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7610623,
+     61.4976694
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_42",
+    "e": 327616.75,
+    "n": 6822505.62,
+    "height_m": 11.3
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7615288,
+     61.497703
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_43",
+    "e": 327641.75,
+    "n": 6822508.12,
+    "height_m": 11.1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7619874,
+     61.4977453
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_44",
+    "e": 327666.38,
+    "n": 6822511.62,
+    "height_m": 11.1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7624544,
+     61.4977744
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_45",
+    "e": 327691.38,
+    "n": 6822513.62,
+    "height_m": 11.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.759133,
+     61.4975337
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_46",
+    "e": 327513.38,
+    "n": 6822495.62,
+    "height_m": 11.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.759259,
+     61.4975412
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_47",
+    "e": 327520.12,
+    "n": 6822496.12,
+    "height_m": 7.0
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7600406,
+     61.4975957
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_48",
+    "e": 327562.0,
+    "n": 6822500.12,
+    "height_m": 11.4
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7605513,
+     61.4976348
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_49",
+    "e": 327589.38,
+    "n": 6822503.12,
+    "height_m": 11.1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7617623,
+     61.4976501
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_50",
+    "e": 327653.88,
+    "n": 6822501.62,
+    "height_m": 8.2
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7584518,
+     61.4974861
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_51",
+    "e": 327476.88,
+    "n": 6822492.12,
+    "height_m": 6.1
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     23.7607269,
+     61.4975042
+    ]
+   },
+   "properties": {
+    "pole_id": "POLE_52",
+    "e": 327598.0,
+    "n": 6822488.12,
+    "height_m": 8.2
+   }
+  }
+ ]
+}

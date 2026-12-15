@@ -1,26 +1,39 @@
-"""HTTP and WebSocket surface around one Engine. Weather is constant until the FMI source exists."""
+"""HTTP and WebSocket surface around one Engine. Weather is constant until a live weather source exists."""
 
 import asyncio
 import contextlib
+import json
 from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 
-from yovahti.clock import Clock, RealClock
-from yovahti.contracts import OperatorAction, SensorEvent
+from yovahti.clock import ScaledClock
+from yovahti.contracts import DemoScenario, DemoSpeed, OperatorAction, ScenarioName, SensorEvent
 from yovahti.engine import Engine
+from yovahti.poles import POLES_FILE, load_poles
+from yovahti.scenarios import ScenarioSource
 from yovahti.weather import Weather
 
 TICK_WALL_S = 1.0  # how often clients get a LiveState, in real seconds, whatever the clock speed
 
-clock: Clock = RealClock()
-engine = Engine(Weather(temp_c=-15.2, wind_ms=6.4, wind_dir_deg=200))
+clock = ScaledClock(start=datetime.now(UTC), speed=1.0)  # speed 1 = real time
+poles = load_poles()
+engine = Engine(Weather(temp_c=-15.2, wind_ms=6.4, wind_dir_deg=200), poles=poles)
+scenarios = ScenarioSource(poles)
 clients: set[WebSocket] = set()
+
+
+def tick() -> str:
+    now = clock.now()
+    for t, event in scenarios.events_until(now):
+        engine.ingest(event, t)
+    return engine.step(now).model_dump_json()
 
 
 async def broadcast_forever() -> None:
     while True:
-        message = engine.step(clock.now()).model_dump_json()
+        message = tick()
         for ws in list(clients):
             try:
                 await ws.send_text(message)
@@ -50,6 +63,36 @@ async def operator_action(action: OperatorAction) -> dict[str, str]:
     if not engine.operator_action(action):
         raise HTTPException(404, f"No active Track {action.track_id}")
     return {"track_id": action.track_id, "decision": action.decision}
+
+
+@app.get("/api/demo/scenarios")
+async def demo_scenarios() -> list[str]:
+    return [s.value for s in ScenarioName]
+
+
+@app.post("/api/demo/scenario", status_code=202)
+async def demo_scenario(req: DemoScenario) -> dict[str, str]:
+    return {"actor_id": scenarios.start(req.name, clock.now())}
+
+
+@app.post("/api/demo/speed")
+async def demo_speed(req: DemoSpeed) -> dict[str, float]:
+    clock.set_speed(req.speed)
+    return {"speed": clock.speed}
+
+
+@app.post("/api/demo/reset")
+async def demo_reset() -> dict[str, float]:
+    scenarios.reset()
+    engine.reset()
+    clock.set_speed(1.0)
+    return {"speed": clock.speed}
+
+
+@app.get("/api/poles")
+async def get_poles() -> dict:
+    """The Poles as GeoJSON, for the map."""
+    return json.loads(POLES_FILE.read_text(encoding="utf-8"))
 
 
 @app.websocket("/ws/live")

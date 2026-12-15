@@ -123,3 +123,5 @@ scale = np.exp(d[:,10:13]); rot = d[:,13:17]
 ## Update: georeference fitted (2026-12-15)
 
 The open questions about the coordinate system and mirroring are answered: see `geodata/realitytwin-to-epsg3067.json` and ADR 0002. The scan is not mirrored; it is rotated −2.8° from EPSG:3067 grid north (the "~20°" above is the street grid's angle, not the scan's). Height = z + 178.7 m gives N2000. The trees are in autumn colour, so the scan predates the Christmas market and contains no stalls.
+
+Pole candidates detected in the scan are in `geodata/poles.geojson` (52 isolated vertical structures 5–12 m tall, unverified; includes tram overhead-line masts). The organisers later supplied IoT sensor IDs for use in Reality Twin tags: see `docs/iot-sensors.md`.

@@ -144,8 +144,32 @@ class OperatorAction(Contract):
     decision: OperatorDecision
 
 
+# --- D. frontend demo controls -> backend ------------------------------------
+
+
+class ScenarioName(StrEnum):
+    COLLAPSE = "collapse"  # walks in, falls and lies still
+    LOST_WANDERER = "lost_wanderer"  # circles around, drifting across Poles
+    TRAM_STOP_SITTER = "tram_stop_sitter"  # sits fidgeting at the tram stop for 20 min, then leaves
+    PASSER_BY = "passer_by"  # walks straight across and leaves
+
+
+class DemoScenario(Contract):
+    """POST /api/demo/scenario: add one scripted person to the square now."""
+
+    name: ScenarioName
+
+
+class DemoSpeed(Contract):
+    """POST /api/demo/speed: how many engine seconds pass per real second."""
+
+    speed: float = Field(gt=0, le=600, examples=[60])
+
+
 CONTRACTS: dict[str, type[Contract]] = {
     "sensor-event": SensorEvent,
     "live-state": LiveState,
     "operator-action": OperatorAction,
+    "demo-scenario": DemoScenario,
+    "demo-speed": DemoSpeed,
 }

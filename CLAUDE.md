@@ -4,9 +4,9 @@ Privacy-first night-watch system for the Tampere Joulutori Innovation Challenge 
 
 ## Layout and commands
 
-- `backend/`: FastAPI service (Python, uv). From `backend/`: `uv run pytest`, `uv run uvicorn yovahti.app:app --reload`.
+- `backend/`: FastAPI service (Python, uv). From `backend/`: `uv run pytest`, `uv run uvicorn yovahti.app:app --reload`, and `uv run python -m yovahti.fake_sensor collapse` to POST a scenario's sensor events like the ESP32 would.
 - `schemas/`: the shared message contract, generated from `backend/src/yovahti/contracts.py` (see `schemas/README.md`).
-- `geodata/`: small committed reference data, e.g. the Reality Twin → EPSG:3067 transform.
+- `geodata/`: small committed reference data: the Reality Twin → EPSG:3067 transform, Pole positions detected in the scan, and the organisers' IoT sensor IDs (`docs/iot-sensors.md`).
 - `data/`: large or organiser-supplied data, gitignored. The raw scan is `data/raw/realitytwin/RT_Export.ply`.
 
 ## Agent skills

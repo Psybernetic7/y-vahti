@@ -26,6 +26,7 @@ from yovahti.contracts import (
     Stage,
     VoicePrompt,
 )
+from yovahti.poles import Pole, nearest_pole
 from yovahti.weather import Weather, wind_chill_c
 
 _to_3067 = Transformer.from_crs(4326, 3067, always_xy=True)
@@ -49,6 +50,7 @@ class Params:
     wander_window_s: float = 120.0
     wander_min_path_m: float = 15.0  # walked at least this far within the window...
     wander_max_straightness: float = 0.35  # ...but ended up no more than this fraction of it away
+    path_step_m: float = 1.0  # movements smaller than this are sensor jitter
     # Freeze-Risk Score, points per minute at cold_factor 1 (wind chill -20 °C)
     immobile_rate: float = 10.0
     wandering_rate: float = 3.0
@@ -89,13 +91,25 @@ class Track:
 
 
 class Engine:
-    def __init__(self, weather: Weather, params: Params | None = None, cold_map: ColdMap = uniform_cold_map):
+    def __init__(
+        self,
+        weather: Weather,
+        params: Params | None = None,
+        cold_map: ColdMap = uniform_cold_map,
+        poles: list[Pole] | None = None,
+    ):
         self.weather = weather
         self.params = params or Params()
         self.cold_map = cold_map
+        self.poles = poles or []  # without Poles, a Track's Pole is whichever one last saw it
         self.tracks: dict[str, Track] = {}
         self._sensor_ids: dict[tuple[str, str], str] = {}  # (pole_id, sensor_track_id) -> track_id
         self._last_step: datetime | None = None
+
+    def reset(self) -> None:
+        """Forget every Track (the demo's Reset button)."""
+        self.tracks.clear()
+        self._sensor_ids.clear()
 
     # --- input -----------------------------------------------------------------
 
@@ -124,7 +138,9 @@ class Engine:
                 self.tracks[track.track_id] = track
             claimed.add(track.track_id)
             self._sensor_ids[key] = track.track_id
-            track.pole_id, track.lon, track.lat, track.e, track.n = event.pole_id, d.lon, d.lat, e, n
+            pole = nearest_pole(self.poles, e, n)
+            track.pole_id = pole.pole_id if pole else event.pole_id
+            track.lon, track.lat, track.e, track.n = d.lon, d.lat, e, n
             track.posture, track.motion_level, track.breathing_bpm = d.posture, d.motion_level, d.breathing_bpm
             track.last_seen = now
             track.path.append((now, e, n))
@@ -226,9 +242,13 @@ class Engine:
         if t.posture in (Posture.LYING, Posture.SITTING) and t.motion_level < p.still_motion:
             return Concern.IMMOBILE
         if len(t.path) >= 3:
-            pts = list(t.path)
+            # Count only moves of at least path_step_m, so sensor jitter around a still body isn't "walking"
+            pts = [t.path[0]]
+            for q in t.path:
+                if math.hypot(q[1] - pts[-1][1], q[2] - pts[-1][2]) >= p.path_step_m:
+                    pts.append(q)
             walked = sum(math.hypot(b[1] - a[1], b[2] - a[2]) for a, b in zip(pts, pts[1:]))
-            net = math.hypot(pts[-1][1] - pts[0][1], pts[-1][2] - pts[0][2])
+            net = math.hypot(t.path[-1][1] - t.path[0][1], t.path[-1][2] - t.path[0][2])
             if walked >= p.wander_min_path_m and net <= p.wander_max_straightness * walked:
                 return Concern.WANDERING
         return None
