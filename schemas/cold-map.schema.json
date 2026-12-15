@@ -1,0 +1,105 @@
+{
+  "$defs": {
+    "AmbientWeather": {
+      "additionalProperties": false,
+      "properties": {
+        "temp_c": {
+          "title": "Temp C",
+          "type": "number"
+        },
+        "wind_ms": {
+          "minimum": 0,
+          "title": "Wind Ms",
+          "type": "number"
+        },
+        "wind_dir_deg": {
+          "description": "Direction the wind blows FROM, degrees from north",
+          "exclusiveMaximum": 360,
+          "minimum": 0,
+          "title": "Wind Dir Deg",
+          "type": "number"
+        }
+      },
+      "required": [
+        "temp_c",
+        "wind_ms",
+        "wind_dir_deg"
+      ],
+      "title": "AmbientWeather",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Message F: the Cold Map as a grid of 1 m cells in EPSG:3067. Reload it only when `version` changes.\n\nRow 0 is the southern edge and column 0 the western edge, so the cell at (row, col) is\n`wind_chill_c[row * cols + col]` and its south-west corner is\n(origin_e_m + col * cell_size_m, origin_n_m + row * cell_size_m).",
+  "properties": {
+    "crs": {
+      "const": "EPSG:3067",
+      "title": "Crs",
+      "type": "string"
+    },
+    "origin_e_m": {
+      "description": "Easting of the grid's south-west corner",
+      "title": "Origin E M",
+      "type": "number"
+    },
+    "origin_n_m": {
+      "description": "Northing of the grid's south-west corner",
+      "title": "Origin N M",
+      "type": "number"
+    },
+    "cell_size_m": {
+      "exclusiveMinimum": 0,
+      "title": "Cell Size M",
+      "type": "number"
+    },
+    "rows": {
+      "minimum": 1,
+      "title": "Rows",
+      "type": "integer"
+    },
+    "cols": {
+      "minimum": 1,
+      "title": "Cols",
+      "type": "integer"
+    },
+    "wind_chill_c": {
+      "description": "rows × cols wind chills in °C, row-major from the south-west; null inside a building or stall",
+      "items": {
+        "anyOf": [
+          {
+            "type": "number"
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "title": "Wind Chill C",
+      "type": "array"
+    },
+    "version": {
+      "description": "Equals LiveState.cold_map_version at the moment of the read",
+      "minimum": 0,
+      "title": "Version",
+      "type": "integer"
+    },
+    "weather": {
+      "$ref": "#/$defs/AmbientWeather",
+      "description": "The Ambient Weather the values are worked out from. The shelter was drawn for a wind direction within 10° of this one"
+    }
+  },
+  "required": [
+    "crs",
+    "origin_e_m",
+    "origin_n_m",
+    "cell_size_m",
+    "rows",
+    "cols",
+    "wind_chill_c",
+    "version",
+    "weather"
+  ],
+  "title": "ColdMapGrid",
+  "type": "object",
+  "$id": "https://github.com/Psybernetic7/y-vahti/schemas/cold-map.schema.json"
+}

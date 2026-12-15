@@ -1,0 +1,14 @@
+{
+  "crs": "EPSG:3067",
+  "origin_e_m": 327530,
+  "origin_n_m": 6822550,
+  "cell_size_m": 1,
+  "rows": 2,
+  "cols": 3,
+  "wind_chill_c": [
+    -25.1, -25.1, -25.1,
+    -20.0, null, -25.1
+  ],
+  "version": 3,
+  "weather": { "temp_c": -15.2, "wind_ms": 6.4, "wind_dir_deg": 200 }
+}

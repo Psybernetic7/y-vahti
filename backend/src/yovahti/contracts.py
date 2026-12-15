@@ -7,7 +7,7 @@ Terms follow GLOSSARY.md.
 """
 
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
@@ -226,6 +226,39 @@ class SiteLayout(Contract):
     )
 
 
+# --- F. backend -> frontend: GET /api/cold-map ---------------------------------
+
+
+class AmbientWeather(Contract):
+    temp_c: float
+    wind_ms: float = Field(ge=0)
+    wind_dir_deg: float = Field(ge=0, lt=360, description="Direction the wind blows FROM, degrees from north")
+
+
+class ColdMapGrid(Contract):
+    """Message F: the Cold Map as a grid of 1 m cells in EPSG:3067. Reload it only when `version` changes.
+
+    Row 0 is the southern edge and column 0 the western edge, so the cell at (row, col) is
+    `wind_chill_c[row * cols + col]` and its south-west corner is
+    (origin_e_m + col * cell_size_m, origin_n_m + row * cell_size_m).
+    """
+
+    crs: Literal["EPSG:3067"]
+    origin_e_m: float = Field(description="Easting of the grid's south-west corner")
+    origin_n_m: float = Field(description="Northing of the grid's south-west corner")
+    cell_size_m: float = Field(gt=0)
+    rows: int = Field(ge=1)
+    cols: int = Field(ge=1)
+    wind_chill_c: list[float | None] = Field(
+        description="rows × cols wind chills in °C, row-major from the south-west; null inside a building or stall"
+    )
+    version: int = Field(ge=0, description="Equals LiveState.cold_map_version at the moment of the read")
+    weather: AmbientWeather = Field(
+        description="The Ambient Weather the values are worked out from. The shelter was drawn for a wind direction "
+        "within 10° of this one"
+    )
+
+
 CONTRACTS: dict[str, type[Contract]] = {
     "sensor-event": SensorEvent,
     "live-state": LiveState,
@@ -234,4 +267,5 @@ CONTRACTS: dict[str, type[Contract]] = {
     "demo-speed": DemoSpeed,
     "demo-weather": DemoWeather,
     "site-layout": SiteLayout,
+    "cold-map": ColdMapGrid,
 }

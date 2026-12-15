@@ -12,6 +12,7 @@ from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 
 from yovahti.clock import ScaledClock
 from yovahti.contracts import (
+    ColdMapGrid,
     DemoScenario,
     DemoSpeed,
     DemoWeather,
@@ -146,6 +147,15 @@ async def get_poles() -> dict:
 async def get_warm_places() -> dict:
     """The Warm Places as GeoJSON, for the map."""
     return json.loads(WARM_PLACES_FILE.read_text(encoding="utf-8"))
+
+
+@app.get("/api/cold-map")
+async def get_cold_map() -> ColdMapGrid:
+    """The Cold Map as a grid, for the viewer's overlay. Reload it only when `version` changes."""
+    grid = engine.cold_map_grid()
+    if grid is None:
+        raise HTTPException(404, "There is no Cold Map without Poles")
+    return grid
 
 
 @app.get("/api/layout")

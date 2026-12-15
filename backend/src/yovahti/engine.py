@@ -12,8 +12,10 @@ from datetime import datetime
 
 from pyproj import Transformer
 
-from yovahti.coldmap import BUILDING_HEIGHT_M, ColdMap, Obstacle, stall_obstacle, wind_dir_moved
+from yovahti.coldmap import BUILDING_HEIGHT_M, CELL_M, ColdMap, Obstacle, stall_obstacle, wind_dir_moved
 from yovahti.contracts import (
+    AmbientWeather,
+    ColdMapGrid,
     Concern,
     GuidedRoute,
     Incident,
@@ -151,6 +153,25 @@ class Engine:
             )
             self.cold_map = ColdMap(bounds, self._buildings + self._stalls, self.weather.wind_dir_deg)
         self.cold_map_version += 1
+
+    def cold_map_grid(self) -> ColdMapGrid | None:
+        """The Cold Map for the viewer; None without Poles, since there is no grid then."""
+        cold_map = self.cold_map
+        if cold_map is None:
+            return None
+        return ColdMapGrid(
+            crs="EPSG:3067",
+            origin_e_m=cold_map.origin[0],
+            origin_n_m=cold_map.origin[1],
+            cell_size_m=CELL_M,
+            rows=cold_map.rows,
+            cols=cold_map.cols,
+            wind_chill_c=cold_map.wind_chill_values(self.weather),
+            version=self.cold_map_version,
+            weather=AmbientWeather(
+                temp_c=self.weather.temp_c, wind_ms=self.weather.wind_ms, wind_dir_deg=self.weather.wind_dir_deg % 360
+            ),
+        )
 
     def _local_wind_chill(self, e: float, n: float) -> float:
         if self.cold_map is None:

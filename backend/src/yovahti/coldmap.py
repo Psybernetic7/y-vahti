@@ -76,6 +76,12 @@ class ColdMap:
         factor = self.factor[row, col] if 0 <= row < self.rows and 0 <= col < self.cols else math.nan
         return wind_chill_c(weather.temp_c, weather.wind_ms * (1.0 if math.isnan(factor) else float(factor)))
 
+    def wind_chill_values(self, weather: Weather) -> list[float | None]:
+        """Every cell's wind chill to 0.1 °C, row-major from the south-west corner; None inside an obstacle."""
+        grid = np.vectorize(wind_chill_c, otypes=[float])(weather.temp_c, weather.wind_ms * self.factor)
+        grid[np.isnan(self.factor)] = np.nan  # above 10 °C wind_chill_c ignores the wind, and with it the NaN
+        return [None if math.isnan(v) else v for v in np.round(grid, 1).ravel().tolist()]
+
     def _shelter(self, obstacles: list[Obstacle]) -> np.ndarray:
         # Obstacles upwind of the grid shelter it too: look as far out as the tallest building can reach
         margin = math.ceil(RECOVERY_HEIGHTS * max((o.height_m for o in obstacles), default=0.0) / CELL_M)
