@@ -591,6 +591,32 @@
    "tram_count": "tAu1tFJaS0UXfQBNu9uTnV0iNGtX6g4T",
    "escooter_count": "s0V80SzjkFC4fnyCftaTjhbeIOzepuvY",
    "bicycle_count": "eB1XGIZqy30_aX-DjdlwmaqJ-HXWiPxe"
+  },
+  "Tuomiokirkonkatu 30 - Jalankulkuväylä etelään": {
+   "latitude": "8kxZjQF4BrBmDq7eytnplgSU2NYRitfU",
+   "longitude": "jlgEk93CDJwwL79wWTi9LuN88MGkoyMB",
+   "escooter_count": "mRz5Zr6kgdnWWICyPo_Y3bwVYb7zYD-B",
+   "bicycle_count": "wOMG1ii8Aoi9I8FuVkYODedQt0Z6TNjM",
+   "pedestrian_count": "sE_USiR5q5K9dY30oNL1TO4Yv-FdIfEO",
+   "car_count": "i5XlOF7M3X3ynD-BRAXlSraKdLITirKH",
+   "truck_count": "5AHUbnDrOEKxazZY6AF04BkeDn_PsJOq",
+   "tram_count": "NoOv8d768cyJqC34n9fOiGPx6nWKeKs7",
+   "bus_count": "Jdd0yshIEJzktm-h-t63KzYkIFHDh6lf",
+   "motorcycle_count": "fma3WD2INfQKOxJnGI-D06dzg-Y0FMJa",
+   "measurement_offline": "qFBhbksp46tffMoS0qp6-SRXVhEHoXpf"
+  },
+  "Tuomiokirkonkatu 30 - Jalankulkuväylä pohjoiseen": {
+   "latitude": "_1LsZreM6lwcAvJgfUinz7W3n_WK5Y--",
+   "longitude": "i3zpPUkaSI0OVSQ-oKAStfmztkaTeE8W",
+   "escooter_count": "E2lyR-8zSqjCMIKia8h1eGkBwxUhO7G7",
+   "bicycle_count": "eYC0dkWtFE0Hgdm7aYoFlcjDsWOTWErq",
+   "pedestrian_count": "BrJbv5W7ta9L1TNfxm3Wr3xoK8zUM7cJ",
+   "car_count": "PmyNBX_dAxPkCRmr3Z8_8pRdLPaRljkq",
+   "truck_count": "HUwgHv4mONKlnWF7JOC5-O5M7xh1M7Dl",
+   "tram_count": "-zYdDifkAJ1X8uglXIT6DiyT7nBrUuJm",
+   "bus_count": "q9jih8hzj1wyPcccydH5_-q0jc5zK9N4",
+   "motorcycle_count": "bL0i_xosymFYtf7HfT5-OaxQZnfMsAQo",
+   "measurement_offline": "npoEgHCYKejxP1t-nsfuWNe8rSKQLZmS"
   }
  }
 }
