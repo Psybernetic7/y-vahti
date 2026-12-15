@@ -1,34 +1,58 @@
-"""HTTP and WebSocket surface around one Engine. Weather is constant until a live weather source exists."""
+"""HTTP and WebSocket surface around one Engine. The app owns the Ambient Weather and hands it to the engine."""
 
 import asyncio
 import contextlib
 import json
+import os
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 
 from yovahti.clock import ScaledClock
-from yovahti.contracts import DemoScenario, DemoSpeed, OperatorAction, ScenarioName, SensorEvent, SiteLayout
+from yovahti.contracts import (
+    DemoScenario,
+    DemoSpeed,
+    DemoWeather,
+    OperatorAction,
+    ScenarioName,
+    SensorEvent,
+    SiteLayout,
+    WeatherMode,
+)
 from yovahti.engine import Engine
 from yovahti.layout import LAYOUT_FILE, check_layout, load_layout, save_layout
 from yovahti.poles import POLES_FILE, load_poles
 from yovahti.routing import RoutePlanner, load_buildings
 from yovahti.scenarios import ScenarioSource
 from yovahti.warm_places import WARM_PLACES_FILE, load_warm_places
-from yovahti.weather import Weather
+from yovahti.weather import FIXED_WEATHER, Weather
 
 TICK_WALL_S = 1.0  # how often clients get a LiveState, in real seconds, whatever the clock speed
 
 clock = ScaledClock(start=datetime.now(UTC), speed=1.0)  # speed 1 = real time
 poles = load_poles()
 engine = Engine(
-    Weather(temp_c=-15.2, wind_ms=6.4, wind_dir_deg=200),
+    FIXED_WEATHER,
     poles=poles,
     planner=RoutePlanner(poles, load_warm_places(), load_buildings()),
 )
 scenarios = ScenarioSource(poles)
+WEATHER_MODE_ENV = "YOVAHTI_WEATHER_MODE"
 clients: set[WebSocket] = set()
+
+
+def apply_startup_weather() -> None:
+    """Put the engine on the weather the server starts with: the mode from the environment, default fixed."""
+    raw = os.environ.get(WEATHER_MODE_ENV, WeatherMode.FIXED)
+    try:
+        mode = WeatherMode(raw)
+    except ValueError:
+        raise ValueError(f"{WEATHER_MODE_ENV} must be one of {[m.value for m in WeatherMode]}, got {raw!r}") from None
+    if mode is WeatherMode.LIVE:
+        raise ValueError(f"{WEATHER_MODE_ENV}=live is not supported yet")
+    engine.set_weather(FIXED_WEATHER)
 
 
 def tick() -> str:
@@ -51,6 +75,7 @@ async def broadcast_forever() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    apply_startup_weather()
     scenarios.layout = load_layout(LAYOUT_FILE, poles)
     task = asyncio.create_task(broadcast_forever())
     yield
@@ -94,7 +119,18 @@ async def demo_reset() -> dict[str, float]:
     scenarios.reset()
     engine.reset()
     clock.set_speed(1.0)
+    apply_startup_weather()
     return {"speed": clock.speed}
+
+
+@app.post("/api/demo/weather")
+async def demo_weather(req: DemoWeather) -> dict[str, float | str]:
+    if req.mode is WeatherMode.LIVE:
+        raise HTTPException(501, "Live weather is not available yet")
+    given = req.model_dump(exclude_none=True)
+    weather = replace(FIXED_WEATHER, **{k: v for k, v in given.items() if k != "mode"})
+    engine.set_weather(weather)
+    return {"mode": req.mode, "temp_c": weather.temp_c, "wind_ms": weather.wind_ms, "wind_dir_deg": weather.wind_dir_deg}
 
 
 @app.get("/api/poles")

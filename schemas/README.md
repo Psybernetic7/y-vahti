@@ -9,8 +9,11 @@ The JSON messages between Sensor Units, the backend and the frontend. The source
 | C. Operator action | frontend → backend | `POST /api/operator/action` | `operator-action.schema.json` |
 | D. Demo: add a scripted person | frontend → backend | `POST /api/demo/scenario` | `demo-scenario.schema.json` |
 | D. Demo: clock speed | frontend → backend | `POST /api/demo/speed` | `demo-speed.schema.json` |
+| D. Demo: Ambient Weather | frontend → backend | `POST /api/demo/weather` | `demo-weather.schema.json` |
 
-Also: `GET /api/demo/scenarios` lists scenario names, `POST /api/demo/reset` clears every Track and scripted person and sets speed back to 1, and `GET /api/poles` returns the Poles as GeoJSON for the map.
+Also: `GET /api/demo/scenarios` lists scenario names, `POST /api/demo/reset` clears every Track and scripted person and sets speed back to 1 and restores the start-up Ambient Weather, and `GET /api/poles` returns the Poles as GeoJSON for the map.
+
+Ambient Weather: live state carries `ambient_temp_c`, `wind_ms`, `wind_dir_deg`, `weather_mode` (`fixed` or `live`) and `weather_observed_at` (the observation time, null in fixed mode). `POST /api/demo/weather` sets fixed weather; omitted values take the default demo cold (−15.2 °C, 6.4 m/s, from 200°). `mode: live` is reserved and answers 501 for now. The start-up mode comes from the `YOVAHTI_WEATHER_MODE` environment variable (default `fixed`).
 
 Positions are WGS84 `lon`/`lat`. Live state is a full snapshot: replace your state with it, never merge.
 

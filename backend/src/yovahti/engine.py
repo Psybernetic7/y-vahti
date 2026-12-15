@@ -26,6 +26,7 @@ from yovahti.contracts import (
     SensorEvent,
     Stage,
     VoicePrompt,
+    WeatherMode,
 )
 from yovahti.poles import Pole, nearest_pole
 from yovahti.routing import Route, RoutePlanner
@@ -110,6 +111,8 @@ class Engine:
         planner: RoutePlanner | None = None,
     ):
         self.weather = weather
+        self.weather_mode = WeatherMode.FIXED
+        self.weather_observed_at: datetime | None = None
         self.params = params or Params()
         self.cold_map = cold_map
         self.poles = poles or []  # without Poles, a Track's Pole is whichever one last saw it
@@ -122,6 +125,12 @@ class Engine:
         """Forget every Track (the demo's Reset button)."""
         self.tracks.clear()
         self._sensor_ids.clear()
+
+    def set_weather(
+        self, weather: Weather, mode: WeatherMode = WeatherMode.FIXED, observed_at: datetime | None = None
+    ) -> None:
+        """Take new Ambient Weather from the caller; the engine never fetches it (ADR 0001)."""
+        self.weather, self.weather_mode, self.weather_observed_at = weather, mode, observed_at
 
     # --- input -----------------------------------------------------------------
 
@@ -246,6 +255,8 @@ class Engine:
             ambient_temp_c=self.weather.temp_c,
             wind_ms=self.weather.wind_ms,
             wind_dir_deg=self.weather.wind_dir_deg % 360,
+            weather_mode=self.weather_mode,
+            weather_observed_at=self.weather_observed_at,
             active_incidents=incidents,
             light_commands=[cmd for _, cmd in lights.values()],
             voice_prompts=voice,

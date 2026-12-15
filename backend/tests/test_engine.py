@@ -157,3 +157,31 @@ def test_two_people_side_by_side_get_two_tracks():
     eng.ingest(ev, T0)
     eng.ingest(ev.model_copy(update={"timestamp": T0 + timedelta(seconds=1)}), T0 + timedelta(seconds=1))
     assert len(eng.tracks) == 2
+
+
+def test_new_weather_shows_in_the_next_live_state():
+    eng = Engine(COLD)
+    first = eng.step(T0)
+    assert first.weather_mode == "fixed" and first.weather_observed_at is None
+    eng.set_weather(Weather(temp_c=-30.0, wind_ms=12.0, wind_dir_deg=45))
+    state = eng.step(T0 + timedelta(seconds=1))
+    assert (state.ambient_temp_c, state.wind_ms, state.wind_dir_deg) == (-30.0, 12.0, 45)
+    assert state.weather_mode == "fixed" and state.weather_observed_at is None
+
+
+@pytest.mark.parametrize(
+    ("colder", "milder"),
+    [
+        (Weather(-25.0, 6.0, 200), Weather(-5.0, 6.0, 200)),  # colder air
+        (Weather(-10.0, 12.0, 200), Weather(-10.0, 3.0, 200)),  # windier
+    ],
+)
+def test_colder_or_windier_weather_builds_risk_faster(colder, milder):
+    def minutes_to_check_in(weather):
+        eng = Engine(COLD)
+        eng.set_weather(weather)
+        states = run(eng, 30 * 60, lambda s, t: event(t, "POLE_04", "a", 0, 0, "lying", 0.03), every=5)
+        return first_time(states, Stage.CHECK_IN)
+
+    fast, slow = minutes_to_check_in(colder), minutes_to_check_in(milder)
+    assert fast is not None and slow is not None and fast < slow

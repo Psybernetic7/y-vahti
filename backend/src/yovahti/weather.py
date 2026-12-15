@@ -8,6 +8,9 @@ class Weather:
     wind_dir_deg: float  # direction the wind blows FROM
 
 
+FIXED_WEATHER = Weather(temp_c=-15.2, wind_ms=6.4, wind_dir_deg=200)  # the demo's default cold
+
+
 def wind_chill_c(temp_c: float, wind_ms: float) -> float:
     """Wind chill temperature, the JAG/TI formula FMI and Environment Canada use.
 

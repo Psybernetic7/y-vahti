@@ -247,6 +247,14 @@
       ],
       "title": "VoicePrompt",
       "type": "object"
+    },
+    "WeatherMode": {
+      "enum": [
+        "fixed",
+        "live"
+      ],
+      "title": "WeatherMode",
+      "type": "string"
     }
   },
   "additionalProperties": false,
@@ -273,6 +281,23 @@
       "minimum": 0,
       "title": "Wind Dir Deg",
       "type": "number"
+    },
+    "weather_mode": {
+      "$ref": "#/$defs/WeatherMode",
+      "description": "Whether the Ambient Weather is a demo setting or a live reading"
+    },
+    "weather_observed_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When the live reading was observed; null in fixed mode",
+      "title": "Weather Observed At"
     },
     "active_incidents": {
       "items": {
@@ -303,6 +328,8 @@
     "ambient_temp_c",
     "wind_ms",
     "wind_dir_deg",
+    "weather_mode",
+    "weather_observed_at",
     "active_incidents",
     "light_commands",
     "voice_prompts"

@@ -117,6 +117,11 @@ class VoicePrompt(Contract):
     message: str = Field(examples=["Hei, oletko kunnossa? Are you okay?"])
 
 
+class WeatherMode(StrEnum):
+    FIXED = "fixed"  # demo weather, set by the presenter
+    LIVE = "live"  # read from the Finnish Meteorological Institute
+
+
 class LiveState(Contract):
     """Message B: the full current picture, sent every tick. Clients replace, never merge."""
 
@@ -124,6 +129,10 @@ class LiveState(Contract):
     ambient_temp_c: float
     wind_ms: float = Field(ge=0)
     wind_dir_deg: float = Field(ge=0, lt=360, description="Direction the wind blows FROM, degrees from north")
+    weather_mode: WeatherMode = Field(description="Whether the Ambient Weather is a demo setting or a live reading")
+    weather_observed_at: AwareDatetime | None = Field(
+        description="When the live reading was observed; null in fixed mode"
+    )
     active_incidents: list[Incident]
     light_commands: list[LightCommand] = Field(description="Only Poles that differ from their normal state")
     voice_prompts: list[VoicePrompt] = Field(description="Play once each; empty most ticks")
@@ -164,6 +173,17 @@ class DemoSpeed(Contract):
     """POST /api/demo/speed: how many engine seconds pass per real second."""
 
     speed: float = Field(gt=0, le=600, examples=[60])
+
+
+class DemoWeather(Contract):
+    """POST /api/demo/weather: switch the Ambient Weather to fixed values. Omitted values take the default demo cold."""
+
+    mode: WeatherMode
+    temp_c: float | None = Field(default=None, ge=-90, le=60, description="Air temperature, °C")
+    wind_ms: float | None = Field(default=None, ge=0, le=100, description="Wind speed, m/s")
+    wind_dir_deg: float | None = Field(
+        default=None, ge=0, lt=360, description="Direction the wind blows FROM, degrees from north"
+    )
 
 
 # --- E. frontend layout editor <-> backend: GET and PUT /api/layout -------------
@@ -209,5 +229,6 @@ CONTRACTS: dict[str, type[Contract]] = {
     "operator-action": OperatorAction,
     "demo-scenario": DemoScenario,
     "demo-speed": DemoSpeed,
+    "demo-weather": DemoWeather,
     "site-layout": SiteLayout,
 }

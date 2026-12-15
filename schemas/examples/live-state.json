@@ -3,6 +3,8 @@
   "ambient_temp_c": -15.2,
   "wind_ms": 6.4,
   "wind_dir_deg": 200,
+  "weather_mode": "fixed",
+  "weather_observed_at": null,
   "active_incidents": [
     {
       "track_id": "trk_7f3a",
