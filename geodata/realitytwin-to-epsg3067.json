@@ -1,0 +1,17 @@
+{
+  "description": "Maps Reality Twin Keskustori export coordinates (local metres, Z-up, as in data/raw/realitytwin/RT_Export.ply) to EPSG:3067 (ETRS-TM35FIN) easting/northing and N2000 height. Fitted by us, not supplied by the organisers. See docs/adr/0002-georeference-the-scan-ourselves.md.",
+  "source_crs": "Reality Twin local (RT_Export.ply)",
+  "target_crs": "EPSG:3067 + N2000 height",
+  "formula": "E = a*x + b*y + e0; N = -b*x + a*y + n0; H = z + h0",
+  "a": 0.99880614,
+  "b": 0.04884977,
+  "e0": 327547.137,
+  "n0": 6822523.020,
+  "h0": 178.7,
+  "rotation_deg": -2.8,
+  "scale": 1.0,
+  "mirrored": false,
+  "accuracy_m": { "horizontal": 0.5, "vertical": 1.5 },
+  "fitted_on": "2026-12-15",
+  "method": "Top-down raster of splat cells above z=-78 matched against Tampere WFS layer julkinen:mml_rakennusten_osat_3d_polygon_kaytossa by rotation sweep (both mirror options) and FFT cross-correlation, 2 m coarse then 0.5 m / 0.1 deg fine. Height offset = median of (WFS kattokorkeus - scan 95th-percentile z) over 118 matched buildings (IQR 178.0-180.3)."
+}

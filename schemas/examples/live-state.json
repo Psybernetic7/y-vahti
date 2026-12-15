@@ -1,0 +1,48 @@
+{
+  "timestamp": "2026-12-15T02:18:05Z",
+  "ambient_temp_c": -15.2,
+  "wind_ms": 6.4,
+  "wind_dir_deg": 200,
+  "active_incidents": [
+    {
+      "track_id": "trk_7f3a",
+      "nearest_pole_id": "POLE_04",
+      "lon": 23.76095,
+      "lat": 61.49812,
+      "posture": "lying",
+      "concern": "IMMOBILE",
+      "freeze_risk_score": 88,
+      "stage": "PATROL_ALERT",
+      "local_wind_chill_c": -24.8,
+      "guided_route": null,
+      "patrol_requested": false,
+      "recommended_action": "Send a Patrol to east of Raatihuone; confirm before calling 112."
+    },
+    {
+      "track_id": "trk_91c0",
+      "nearest_pole_id": "POLE_07",
+      "lon": 23.76010,
+      "lat": 61.49760,
+      "posture": "walking",
+      "concern": "WANDERING",
+      "freeze_risk_score": 46,
+      "stage": "CHECK_IN",
+      "local_wind_chill_c": -22.1,
+      "guided_route": {
+        "warm_place_name": "Taxi rank, Hämeenkatu",
+        "pole_ids": ["POLE_07", "POLE_08", "POLE_11"]
+      },
+      "patrol_requested": false,
+      "recommended_action": "Guiding to Taxi rank, Hämeenkatu."
+    }
+  ],
+  "light_commands": [
+    { "pole_id": "POLE_04", "brightness": 100, "color": "warm_amber", "mode": "steady", "pulse_hz": null },
+    { "pole_id": "POLE_07", "brightness": 90, "color": "warm_amber", "mode": "pulse_guide", "pulse_hz": 1.0 },
+    { "pole_id": "POLE_08", "brightness": 90, "color": "warm_amber", "mode": "pulse_guide", "pulse_hz": 1.0 },
+    { "pole_id": "POLE_11", "brightness": 90, "color": "warm_amber", "mode": "pulse_guide", "pulse_hz": 1.0 }
+  ],
+  "voice_prompts": [
+    { "pole_id": "POLE_04", "message": "Hei, oletko kunnossa? Are you okay?" }
+  ]
+}

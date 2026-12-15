@@ -1,0 +1,151 @@
+"""The shared message contract between Sensor Units, the backend and the frontend.
+
+These models are the single source of truth: `python -m yovahti.export_schemas`
+writes them to `schemas/*.schema.json` for the frontend and hardware.
+Positions on the wire are WGS84 lon/lat; the backend converts to EPSG:3067 internally.
+Terms follow GLOSSARY.md.
+"""
+
+from enum import StrEnum
+from typing import Annotated
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+
+Lon = Annotated[float, Field(ge=-180, le=180, description="WGS84 longitude, degrees")]
+Lat = Annotated[float, Field(ge=-90, le=90, description="WGS84 latitude, degrees")]
+PoleId = Annotated[str, Field(min_length=1, examples=["POLE_04"])]
+TrackId = Annotated[str, Field(min_length=1, examples=["trk_7f3a"])]
+
+
+class Contract(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+# --- A. Sensor Unit -> backend: POST /api/sensor/event -------------------------
+
+
+class Posture(StrEnum):
+    STANDING = "standing"
+    WALKING = "walking"
+    SITTING = "sitting"
+    LYING = "lying"
+
+
+class Detection(Contract):
+    """One Sensor Unit's reading of one body at one moment."""
+
+    sensor_track_id: str = Field(
+        min_length=1,
+        description="ID the Sensor Unit uses for this body. Only meaningful to that one Pole; "
+        "the backend merges these into Tracks.",
+        examples=["anon_01"],
+    )
+    lon: Lon
+    lat: Lat
+    posture: Posture
+    motion_level: float = Field(ge=0, le=1, description="0 = completely still, 1 = vigorous movement")
+    breathing_bpm: float | None = Field(
+        default=None, ge=0, le=80, description="Breaths per minute, if the sensor can measure it"
+    )
+
+
+class SensorEvent(Contract):
+    """Message A: everything one Sensor Unit sees at one moment. No images, MACs or identities."""
+
+    pole_id: PoleId
+    timestamp: AwareDatetime
+    source: str = Field(description="What produced the event", examples=["mmwave_esp32", "simulator"])
+    detections: list[Detection]
+
+
+# --- B. backend -> frontend & Pole hardware: WebSocket /ws/live ----------------
+
+
+class Stage(StrEnum):
+    NORMAL = "NORMAL"
+    CHECK_IN = "CHECK_IN"
+    PATROL_ALERT = "PATROL_ALERT"
+
+
+class Concern(StrEnum):
+    IMMOBILE = "IMMOBILE"
+    WANDERING = "WANDERING"
+
+
+class GuidedRoute(Contract):
+    warm_place_name: str = Field(examples=["Taxi rank, Hämeenkatu"])
+    pole_ids: list[PoleId] = Field(description="Poles to light, in walking order from the Track")
+
+
+class Incident(Contract):
+    """A Track above Normal."""
+
+    track_id: TrackId = Field(description="Backend-owned, anonymous, rotates; never an identity")
+    nearest_pole_id: PoleId
+    lon: Lon
+    lat: Lat
+    posture: Posture
+    concern: Concern
+    freeze_risk_score: float = Field(ge=0, le=100)
+    stage: Stage
+    local_wind_chill_c: float | None = Field(default=None, description="Cold Map value at the Track")
+    guided_route: GuidedRoute | None = None
+    patrol_requested: bool = Field(
+        default=False, description="True once the Operator confirmed a Patrol Alert"
+    )
+    recommended_action: str = Field(examples=["Send a Patrol to east of Raatihuone; confirm before calling 112."])
+
+
+class LightMode(StrEnum):
+    OFF = "off"
+    STEADY = "steady"
+    PULSE_GUIDE = "pulse_guide"
+
+
+class LightCommand(Contract):
+    pole_id: PoleId
+    brightness: int = Field(ge=0, le=100, description="Percent")
+    color: str = Field(examples=["warm_amber", "neutral_white"])
+    mode: LightMode
+    pulse_hz: float | None = Field(
+        default=None, gt=0, le=2, description="Only for pulse_guide; capped at 2 Hz (no strobing)"
+    )
+
+
+class VoicePrompt(Contract):
+    pole_id: PoleId
+    message: str = Field(examples=["Hei, oletko kunnossa? Are you okay?"])
+
+
+class LiveState(Contract):
+    """Message B: the full current picture, sent every tick. Clients replace, never merge."""
+
+    timestamp: AwareDatetime = Field(description="Engine clock time, which may run faster than real time")
+    ambient_temp_c: float
+    wind_ms: float = Field(ge=0)
+    wind_dir_deg: float = Field(ge=0, lt=360, description="Direction the wind blows FROM, degrees from north")
+    active_incidents: list[Incident]
+    light_commands: list[LightCommand] = Field(description="Only Poles that differ from their normal state")
+    voice_prompts: list[VoicePrompt] = Field(description="Play once each; empty most ticks")
+
+
+# --- C. frontend -> backend: POST /api/operator/action -------------------------
+
+
+class OperatorDecision(StrEnum):
+    CONFIRM = "confirm"
+    DISMISS = "dismiss"
+
+
+class OperatorAction(Contract):
+    """The Operator's answer to a Patrol Alert."""
+
+    track_id: TrackId
+    decision: OperatorDecision
+
+
+CONTRACTS: dict[str, type[Contract]] = {
+    "sensor-event": SensorEvent,
+    "live-state": LiveState,
+    "operator-action": OperatorAction,
+}

@@ -1,0 +1,313 @@
+{
+  "$defs": {
+    "Concern": {
+      "enum": [
+        "IMMOBILE",
+        "WANDERING"
+      ],
+      "title": "Concern",
+      "type": "string"
+    },
+    "GuidedRoute": {
+      "additionalProperties": false,
+      "properties": {
+        "warm_place_name": {
+          "examples": [
+            "Taxi rank, Hämeenkatu"
+          ],
+          "title": "Warm Place Name",
+          "type": "string"
+        },
+        "pole_ids": {
+          "description": "Poles to light, in walking order from the Track",
+          "items": {
+            "examples": [
+              "POLE_04"
+            ],
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": "Pole Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "warm_place_name",
+        "pole_ids"
+      ],
+      "title": "GuidedRoute",
+      "type": "object"
+    },
+    "Incident": {
+      "additionalProperties": false,
+      "description": "A Track above Normal.",
+      "properties": {
+        "track_id": {
+          "description": "Backend-owned, anonymous, rotates; never an identity",
+          "examples": [
+            "trk_7f3a"
+          ],
+          "minLength": 1,
+          "title": "Track Id",
+          "type": "string"
+        },
+        "nearest_pole_id": {
+          "examples": [
+            "POLE_04"
+          ],
+          "minLength": 1,
+          "title": "Nearest Pole Id",
+          "type": "string"
+        },
+        "lon": {
+          "description": "WGS84 longitude, degrees",
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Lon",
+          "type": "number"
+        },
+        "lat": {
+          "description": "WGS84 latitude, degrees",
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Lat",
+          "type": "number"
+        },
+        "posture": {
+          "$ref": "#/$defs/Posture"
+        },
+        "concern": {
+          "$ref": "#/$defs/Concern"
+        },
+        "freeze_risk_score": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Freeze Risk Score",
+          "type": "number"
+        },
+        "stage": {
+          "$ref": "#/$defs/Stage"
+        },
+        "local_wind_chill_c": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Cold Map value at the Track",
+          "title": "Local Wind Chill C"
+        },
+        "guided_route": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GuidedRoute"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "patrol_requested": {
+          "default": false,
+          "description": "True once the Operator confirmed a Patrol Alert",
+          "title": "Patrol Requested",
+          "type": "boolean"
+        },
+        "recommended_action": {
+          "examples": [
+            "Send a Patrol to east of Raatihuone; confirm before calling 112."
+          ],
+          "title": "Recommended Action",
+          "type": "string"
+        }
+      },
+      "required": [
+        "track_id",
+        "nearest_pole_id",
+        "lon",
+        "lat",
+        "posture",
+        "concern",
+        "freeze_risk_score",
+        "stage",
+        "recommended_action"
+      ],
+      "title": "Incident",
+      "type": "object"
+    },
+    "LightCommand": {
+      "additionalProperties": false,
+      "properties": {
+        "pole_id": {
+          "examples": [
+            "POLE_04"
+          ],
+          "minLength": 1,
+          "title": "Pole Id",
+          "type": "string"
+        },
+        "brightness": {
+          "description": "Percent",
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Brightness",
+          "type": "integer"
+        },
+        "color": {
+          "examples": [
+            "warm_amber",
+            "neutral_white"
+          ],
+          "title": "Color",
+          "type": "string"
+        },
+        "mode": {
+          "$ref": "#/$defs/LightMode"
+        },
+        "pulse_hz": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0,
+              "maximum": 2,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only for pulse_guide; capped at 2 Hz (no strobing)",
+          "title": "Pulse Hz"
+        }
+      },
+      "required": [
+        "pole_id",
+        "brightness",
+        "color",
+        "mode"
+      ],
+      "title": "LightCommand",
+      "type": "object"
+    },
+    "LightMode": {
+      "enum": [
+        "off",
+        "steady",
+        "pulse_guide"
+      ],
+      "title": "LightMode",
+      "type": "string"
+    },
+    "Posture": {
+      "enum": [
+        "standing",
+        "walking",
+        "sitting",
+        "lying"
+      ],
+      "title": "Posture",
+      "type": "string"
+    },
+    "Stage": {
+      "enum": [
+        "NORMAL",
+        "CHECK_IN",
+        "PATROL_ALERT"
+      ],
+      "title": "Stage",
+      "type": "string"
+    },
+    "VoicePrompt": {
+      "additionalProperties": false,
+      "properties": {
+        "pole_id": {
+          "examples": [
+            "POLE_04"
+          ],
+          "minLength": 1,
+          "title": "Pole Id",
+          "type": "string"
+        },
+        "message": {
+          "examples": [
+            "Hei, oletko kunnossa? Are you okay?"
+          ],
+          "title": "Message",
+          "type": "string"
+        }
+      },
+      "required": [
+        "pole_id",
+        "message"
+      ],
+      "title": "VoicePrompt",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Message B: the full current picture, sent every tick. Clients replace, never merge.",
+  "properties": {
+    "timestamp": {
+      "description": "Engine clock time, which may run faster than real time",
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "ambient_temp_c": {
+      "title": "Ambient Temp C",
+      "type": "number"
+    },
+    "wind_ms": {
+      "minimum": 0,
+      "title": "Wind Ms",
+      "type": "number"
+    },
+    "wind_dir_deg": {
+      "description": "Direction the wind blows FROM, degrees from north",
+      "exclusiveMaximum": 360,
+      "minimum": 0,
+      "title": "Wind Dir Deg",
+      "type": "number"
+    },
+    "active_incidents": {
+      "items": {
+        "$ref": "#/$defs/Incident"
+      },
+      "title": "Active Incidents",
+      "type": "array"
+    },
+    "light_commands": {
+      "description": "Only Poles that differ from their normal state",
+      "items": {
+        "$ref": "#/$defs/LightCommand"
+      },
+      "title": "Light Commands",
+      "type": "array"
+    },
+    "voice_prompts": {
+      "description": "Play once each; empty most ticks",
+      "items": {
+        "$ref": "#/$defs/VoicePrompt"
+      },
+      "title": "Voice Prompts",
+      "type": "array"
+    }
+  },
+  "required": [
+    "timestamp",
+    "ambient_temp_c",
+    "wind_ms",
+    "wind_dir_deg",
+    "active_incidents",
+    "light_commands",
+    "voice_prompts"
+  ],
+  "title": "LiveState",
+  "type": "object",
+  "$id": "https://github.com/Psybernetic7/y-vahti/schemas/live-state.schema.json"
+}

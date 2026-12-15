@@ -1,0 +1,34 @@
+{
+  "$defs": {
+    "OperatorDecision": {
+      "enum": [
+        "confirm",
+        "dismiss"
+      ],
+      "title": "OperatorDecision",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The Operator's answer to a Patrol Alert.",
+  "properties": {
+    "track_id": {
+      "examples": [
+        "trk_7f3a"
+      ],
+      "minLength": 1,
+      "title": "Track Id",
+      "type": "string"
+    },
+    "decision": {
+      "$ref": "#/$defs/OperatorDecision"
+    }
+  },
+  "required": [
+    "track_id",
+    "decision"
+  ],
+  "title": "OperatorAction",
+  "type": "object",
+  "$id": "https://github.com/Psybernetic7/y-vahti/schemas/operator-action.schema.json"
+}

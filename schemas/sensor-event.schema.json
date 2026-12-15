@@ -1,0 +1,119 @@
+{
+  "$defs": {
+    "Detection": {
+      "additionalProperties": false,
+      "description": "One Sensor Unit's reading of one body at one moment.",
+      "properties": {
+        "sensor_track_id": {
+          "description": "ID the Sensor Unit uses for this body. Only meaningful to that one Pole; the backend merges these into Tracks.",
+          "examples": [
+            "anon_01"
+          ],
+          "minLength": 1,
+          "title": "Sensor Track Id",
+          "type": "string"
+        },
+        "lon": {
+          "description": "WGS84 longitude, degrees",
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Lon",
+          "type": "number"
+        },
+        "lat": {
+          "description": "WGS84 latitude, degrees",
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Lat",
+          "type": "number"
+        },
+        "posture": {
+          "$ref": "#/$defs/Posture"
+        },
+        "motion_level": {
+          "description": "0 = completely still, 1 = vigorous movement",
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Motion Level",
+          "type": "number"
+        },
+        "breathing_bpm": {
+          "anyOf": [
+            {
+              "maximum": 80,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Breaths per minute, if the sensor can measure it",
+          "title": "Breathing Bpm"
+        }
+      },
+      "required": [
+        "sensor_track_id",
+        "lon",
+        "lat",
+        "posture",
+        "motion_level"
+      ],
+      "title": "Detection",
+      "type": "object"
+    },
+    "Posture": {
+      "enum": [
+        "standing",
+        "walking",
+        "sitting",
+        "lying"
+      ],
+      "title": "Posture",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Message A: everything one Sensor Unit sees at one moment. No images, MACs or identities.",
+  "properties": {
+    "pole_id": {
+      "examples": [
+        "POLE_04"
+      ],
+      "minLength": 1,
+      "title": "Pole Id",
+      "type": "string"
+    },
+    "timestamp": {
+      "format": "date-time",
+      "title": "Timestamp",
+      "type": "string"
+    },
+    "source": {
+      "description": "What produced the event",
+      "examples": [
+        "mmwave_esp32",
+        "simulator"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "detections": {
+      "items": {
+        "$ref": "#/$defs/Detection"
+      },
+      "title": "Detections",
+      "type": "array"
+    }
+  },
+  "required": [
+    "pole_id",
+    "timestamp",
+    "source",
+    "detections"
+  ],
+  "title": "SensorEvent",
+  "type": "object",
+  "$id": "https://github.com/Psybernetic7/y-vahti/schemas/sensor-event.schema.json"
+}

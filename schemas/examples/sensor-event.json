@@ -1,0 +1,15 @@
+{
+  "pole_id": "POLE_04",
+  "timestamp": "2026-12-15T02:18:05Z",
+  "source": "mmwave_esp32",
+  "detections": [
+    {
+      "sensor_track_id": "anon_01",
+      "lon": 23.76095,
+      "lat": 61.49812,
+      "posture": "lying",
+      "motion_level": 0.04,
+      "breathing_bpm": 11
+    }
+  ]
+}

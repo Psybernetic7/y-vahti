@@ -1,0 +1,252 @@
+"""The Yövahti engine: Detections in, Stages and Pole commands out.
+
+It never reads the wall clock (ADR 0001): every call takes `now` from the caller,
+so live, sped-up demo and replay all run this same code.
+"""
+
+import math
+import secrets
+from collections import deque
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from datetime import datetime
+
+from pyproj import Transformer
+
+from yovahti.contracts import (
+    Concern,
+    Incident,
+    LightCommand,
+    LightMode,
+    LiveState,
+    OperatorAction,
+    OperatorDecision,
+    Posture,
+    SensorEvent,
+    Stage,
+    VoicePrompt,
+)
+from yovahti.weather import Weather, wind_chill_c
+
+_to_3067 = Transformer.from_crs(4326, 3067, always_xy=True)
+
+# (easting, northing, weather) -> wind chill °C at that spot. The real Cold Map plugs in here.
+ColdMap = Callable[[float, float, Weather], float]
+
+
+def uniform_cold_map(e: float, n: float, w: Weather) -> float:
+    return wind_chill_c(w.temp_c, w.wind_ms)
+
+
+@dataclass(frozen=True)
+class Params:
+    # Tracking
+    match_gate_m: float = 3.0  # a Detection this close to a Track's last position continues it
+    match_window_s: float = 10.0  # ...if that Track was seen this recently
+    forget_after_s: float = 60.0  # unseen this long: the Track is dropped and forgotten
+    # Concern
+    still_motion: float = 0.15  # motion_level below this counts as barely moving
+    wander_window_s: float = 120.0
+    wander_min_path_m: float = 15.0  # walked at least this far within the window...
+    wander_max_straightness: float = 0.35  # ...but ended up no more than this fraction of it away
+    # Freeze-Risk Score, points per minute at cold_factor 1 (wind chill -20 °C)
+    immobile_rate: float = 10.0
+    wandering_rate: float = 3.0
+    recovery_rate: float = 8.0
+    # Stage thresholds
+    check_in_at: float = 40.0
+    patrol_alert_at: float = 75.0
+    hysteresis: float = 10.0  # drop a Stage only once the score is this far below its threshold
+
+
+def cold_factor(wind_chill: float) -> float:
+    """How fast cold builds risk: 0 at +5 °C wind chill, 1 at -20 °C, capped at 3."""
+    return min(max((5.0 - wind_chill) / 25.0, 0.0), 3.0)
+
+
+_STAGE_ORDER = [Stage.NORMAL, Stage.CHECK_IN, Stage.PATROL_ALERT]
+
+
+@dataclass
+class Track:
+    track_id: str
+    pole_id: str
+    lon: float
+    lat: float
+    e: float
+    n: float
+    posture: Posture
+    motion_level: float
+    breathing_bpm: float | None
+    last_seen: datetime
+    path: deque[tuple[datetime, float, float]] = field(default_factory=deque)
+    score: float = 0.0
+    stage: Stage = Stage.NORMAL
+    concern: Concern | None = None  # current behaviour; None when neither Immobile nor Wandering
+    last_concern: Concern | None = None  # kept while the score winds down
+    voiced: bool = False
+    patrol_requested: bool = False
+
+
+class Engine:
+    def __init__(self, weather: Weather, params: Params | None = None, cold_map: ColdMap = uniform_cold_map):
+        self.weather = weather
+        self.params = params or Params()
+        self.cold_map = cold_map
+        self.tracks: dict[str, Track] = {}
+        self._sensor_ids: dict[tuple[str, str], str] = {}  # (pole_id, sensor_track_id) -> track_id
+        self._last_step: datetime | None = None
+
+    # --- input -----------------------------------------------------------------
+
+    def ingest(self, event: SensorEvent, now: datetime) -> None:
+        p = self.params
+        claimed: set[str] = set()
+        for d in event.detections:
+            e, n = _to_3067.transform(d.lon, d.lat)
+            key = (event.pole_id, d.sensor_track_id)
+            track = self.tracks.get(self._sensor_ids.get(key, ""))
+            if track is None or track.track_id in claimed:
+                track = self._nearest(e, n, now, exclude=claimed)
+            if track is None:
+                track = Track(
+                    track_id=f"trk_{secrets.token_hex(2)}",
+                    pole_id=event.pole_id,
+                    lon=d.lon,
+                    lat=d.lat,
+                    e=e,
+                    n=n,
+                    posture=d.posture,
+                    motion_level=d.motion_level,
+                    breathing_bpm=d.breathing_bpm,
+                    last_seen=now,
+                )
+                self.tracks[track.track_id] = track
+            claimed.add(track.track_id)
+            self._sensor_ids[key] = track.track_id
+            track.pole_id, track.lon, track.lat, track.e, track.n = event.pole_id, d.lon, d.lat, e, n
+            track.posture, track.motion_level, track.breathing_bpm = d.posture, d.motion_level, d.breathing_bpm
+            track.last_seen = now
+            track.path.append((now, e, n))
+            while (now - track.path[0][0]).total_seconds() > p.wander_window_s:
+                track.path.popleft()
+
+    def operator_action(self, action: OperatorAction) -> bool:
+        """Apply the Operator's decision. False if the Track no longer exists."""
+        track = self.tracks.get(action.track_id)
+        if track is None:
+            return False
+        if action.decision is OperatorDecision.CONFIRM:
+            track.patrol_requested = True
+        else:  # the Operator judged it a false alarm: start building risk again from zero
+            track.score, track.stage, track.voiced, track.patrol_requested = 0.0, Stage.NORMAL, False, False
+        return True
+
+    # --- one tick --------------------------------------------------------------
+
+    def step(self, now: datetime) -> LiveState:
+        p = self.params
+        dt_min = 0.0 if self._last_step is None else max((now - self._last_step).total_seconds(), 0.0) / 60
+        self._last_step = now
+
+        for tid in [t.track_id for t in self.tracks.values() if (now - t.last_seen).total_seconds() > p.forget_after_s]:
+            del self.tracks[tid]
+        self._sensor_ids = {k: v for k, v in self._sensor_ids.items() if v in self.tracks}
+
+        incidents: list[Incident] = []
+        voice: list[VoicePrompt] = []
+        lights: dict[str, tuple[float, LightCommand]] = {}
+        for t in self.tracks.values():
+            wc = self.cold_map(t.e, t.n, self.weather)
+            t.concern = self._concern(t)
+            if t.concern is not None:
+                t.last_concern = t.concern
+            rate = {
+                Concern.IMMOBILE: p.immobile_rate * cold_factor(wc),
+                Concern.WANDERING: p.wandering_rate * cold_factor(wc),
+                None: -p.recovery_rate,
+            }[t.concern]
+            t.score = min(max(t.score + rate * dt_min, 0.0), 100.0)
+            t.stage = self._stage(t.score, t.stage)
+
+            if t.stage is Stage.NORMAL:
+                t.voiced = t.patrol_requested = False
+                continue
+            if not t.voiced:
+                voice.append(VoicePrompt(pole_id=t.pole_id, message="Hei, oletko kunnossa? Are you okay?"))
+                t.voiced = True
+            cmd = LightCommand(pole_id=t.pole_id, brightness=100, color="warm_amber", mode=LightMode.STEADY)
+            if t.pole_id not in lights or lights[t.pole_id][0] < t.score:
+                lights[t.pole_id] = (t.score, cmd)
+            incidents.append(
+                Incident(
+                    track_id=t.track_id,
+                    nearest_pole_id=t.pole_id,
+                    lon=t.lon,
+                    lat=t.lat,
+                    posture=t.posture,
+                    concern=t.last_concern or Concern.IMMOBILE,
+                    freeze_risk_score=round(t.score, 1),
+                    stage=t.stage,
+                    local_wind_chill_c=round(wc, 1),
+                    # shortcut: Guided Routes need Poles, Warm Places and routing; added with those
+                    guided_route=None,
+                    patrol_requested=t.patrol_requested,
+                    recommended_action=self._action_text(t),
+                )
+            )
+
+        incidents.sort(key=lambda i: -i.freeze_risk_score)
+        return LiveState(
+            timestamp=now,
+            ambient_temp_c=self.weather.temp_c,
+            wind_ms=self.weather.wind_ms,
+            wind_dir_deg=self.weather.wind_dir_deg % 360,
+            active_incidents=incidents,
+            light_commands=[cmd for _, cmd in lights.values()],
+            voice_prompts=voice,
+        )
+
+    # --- helpers ---------------------------------------------------------------
+
+    def _nearest(self, e: float, n: float, now: datetime, exclude: set[str]) -> Track | None:
+        p = self.params
+        best, best_d = None, p.match_gate_m
+        for t in self.tracks.values():
+            if t.track_id in exclude or (now - t.last_seen).total_seconds() > p.match_window_s:
+                continue
+            d = math.hypot(t.e - e, t.n - n)
+            if d <= best_d:
+                best, best_d = t, d
+        return best
+
+    def _concern(self, t: Track) -> Concern | None:
+        p = self.params
+        # Sitting still counts too: someone cold but alright keeps shifting to stay warm (GLOSSARY: Immobile)
+        if t.posture in (Posture.LYING, Posture.SITTING) and t.motion_level < p.still_motion:
+            return Concern.IMMOBILE
+        if len(t.path) >= 3:
+            pts = list(t.path)
+            walked = sum(math.hypot(b[1] - a[1], b[2] - a[2]) for a, b in zip(pts, pts[1:]))
+            net = math.hypot(pts[-1][1] - pts[0][1], pts[-1][2] - pts[0][2])
+            if walked >= p.wander_min_path_m and net <= p.wander_max_straightness * walked:
+                return Concern.WANDERING
+        return None
+
+    def _stage(self, score: float, current: Stage) -> Stage:
+        p = self.params
+        target = (
+            Stage.PATROL_ALERT if score >= p.patrol_alert_at else Stage.CHECK_IN if score >= p.check_in_at else Stage.NORMAL
+        )
+        if _STAGE_ORDER.index(target) >= _STAGE_ORDER.index(current):
+            return target
+        threshold = p.patrol_alert_at if current is Stage.PATROL_ALERT else p.check_in_at
+        return target if score < threshold - p.hysteresis else current
+
+    @staticmethod
+    def _action_text(t: Track) -> str:
+        if t.stage is Stage.CHECK_IN:
+            return f"Checking in by voice at {t.pole_id}."
+        if t.patrol_requested:
+            return f"Patrol on the way to {t.pole_id}."
+        return f"Send a Patrol to {t.pole_id} (E {t.e:.0f}, N {t.n:.0f}); confirm before calling 112."
