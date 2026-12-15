@@ -3,7 +3,9 @@
 import asyncio
 import contextlib
 import json
+import logging
 import os
+import urllib.request
 from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import UTC, datetime
@@ -23,6 +25,7 @@ from yovahti.contracts import (
     WeatherMode,
 )
 from yovahti.engine import Engine
+from yovahti.fmi import FMI_URL, POLL_S, parse_fmi
 from yovahti.layout import LAYOUT_FILE, check_layout, load_layout, save_layout
 from yovahti.poles import POLES_FILE, load_poles
 from yovahti.routing import RoutePlanner, load_buildings
@@ -44,9 +47,69 @@ engine = Engine(
 scenarios = ScenarioSource(poles)
 WEATHER_MODE_ENV = "YOVAHTI_WEATHER_MODE"
 clients: set[WebSocket] = set()
+log = logging.getLogger(__name__)
+last_live: tuple[Weather, datetime] | None = None  # the last valid FMI reading, kept through failures and mode changes
+poller: asyncio.Task | None = None  # polls FMI while in live mode; None in fixed mode
 
 
-def apply_startup_weather() -> None:
+def fetch_fmi() -> str:
+    """One blocking request to FMI. Tests swap this out; nothing else touches the network."""
+    with urllib.request.urlopen(FMI_URL, timeout=15) as reply:
+        return reply.read().decode("utf-8")
+
+
+async def poll_fmi() -> None:
+    """Ask FMI once and hand a valid reading to the engine. A failed request or no valid reading keeps the last one."""
+    global last_live
+    try:
+        text = await asyncio.to_thread(fetch_fmi)
+    except Exception as error:
+        log.warning("FMI request failed, keeping the last reading: %s", error)
+        return
+    reading = parse_fmi(text)
+    if reading is None:
+        log.warning("FMI reply had no valid reading, keeping the last one")
+        return
+    if engine.weather_mode is not WeatherMode.LIVE:
+        return  # switched to fixed while the request was in flight
+    last_live = reading
+    engine.set_weather(reading[0], WeatherMode.LIVE, reading[1])
+
+
+async def poll_fmi_forever() -> None:
+    while True:
+        await asyncio.sleep(POLL_S)
+        try:
+            await poll_fmi()
+        except Exception:
+            log.exception("FMI poll failed; polling goes on")
+
+
+def stop_polling() -> None:
+    global poller
+    if poller is not None:
+        poller.cancel()
+        poller = None
+
+
+async def go_live() -> None:
+    """Switch to live weather: fetch now, then every POLL_S. Until a first valid reading the weather stays as it was."""
+    stop_polling()
+    if last_live is not None:
+        engine.set_weather(last_live[0], WeatherMode.LIVE, last_live[1])
+    else:
+        engine.set_weather(engine.weather, WeatherMode.LIVE, None)
+    await poll_fmi()
+    global poller
+    poller = asyncio.create_task(poll_fmi_forever())
+
+
+def go_fixed(weather: Weather) -> None:
+    stop_polling()
+    engine.set_weather(weather)
+
+
+async def apply_startup_weather() -> None:
     """Put the engine on the weather the server starts with: the mode from the environment, default fixed."""
     raw = os.environ.get(WEATHER_MODE_ENV, WeatherMode.FIXED)
     try:
@@ -54,8 +117,9 @@ def apply_startup_weather() -> None:
     except ValueError:
         raise ValueError(f"{WEATHER_MODE_ENV} must be one of {[m.value for m in WeatherMode]}, got {raw!r}") from None
     if mode is WeatherMode.LIVE:
-        raise ValueError(f"{WEATHER_MODE_ENV}=live is not supported yet")
-    engine.set_weather(FIXED_WEATHER)
+        await go_live()
+    else:
+        go_fixed(FIXED_WEATHER)
 
 
 def tick() -> str:
@@ -78,12 +142,13 @@ async def broadcast_forever() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-    apply_startup_weather()
+    await apply_startup_weather()
     scenarios.layout = load_layout(LAYOUT_FILE, poles)
     engine.set_stalls(scenarios.layout.stalls)
     task = asyncio.create_task(broadcast_forever())
     yield
     task.cancel()
+    stop_polling()
 
 
 app = FastAPI(title="Yövahti", lifespan=lifespan)
@@ -123,17 +188,20 @@ async def demo_reset() -> dict[str, float]:
     scenarios.reset()
     engine.reset()
     clock.set_speed(1.0)
-    apply_startup_weather()
+    await apply_startup_weather()
     return {"speed": clock.speed}
 
 
 @app.post("/api/demo/weather")
 async def demo_weather(req: DemoWeather) -> dict[str, float | str]:
+    given = {k: v for k, v in req.model_dump(exclude_none=True).items() if k != "mode"}
     if req.mode is WeatherMode.LIVE:
-        raise HTTPException(501, "Live weather is not available yet")
-    given = req.model_dump(exclude_none=True)
-    weather = replace(FIXED_WEATHER, **{k: v for k, v in given.items() if k != "mode"})
-    engine.set_weather(weather)
+        if given:
+            raise HTTPException(422, "Live weather comes from FMI; give no values with mode live")
+        await go_live()
+    else:
+        go_fixed(replace(FIXED_WEATHER, **given))
+    weather = engine.weather
     return {"mode": req.mode, "temp_c": weather.temp_c, "wind_ms": weather.wind_ms, "wind_dir_deg": weather.wind_dir_deg}
 
 

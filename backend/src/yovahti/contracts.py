@@ -179,7 +179,11 @@ class DemoSpeed(Contract):
 
 
 class DemoWeather(Contract):
-    """POST /api/demo/weather: switch the Ambient Weather to fixed values. Omitted values take the default demo cold."""
+    """POST /api/demo/weather: switch the Ambient Weather to fixed values, or to live readings from FMI.
+
+    In fixed mode, omitted values take the default demo cold. In live mode give no values: they come from FMI every
+    10 minutes, and a failed request keeps the last valid reading.
+    """
 
     mode: WeatherMode
     temp_c: float | None = Field(default=None, ge=-90, le=60, description="Air temperature, °C")

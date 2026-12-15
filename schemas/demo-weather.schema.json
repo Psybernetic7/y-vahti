@@ -10,7 +10,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "POST /api/demo/weather: switch the Ambient Weather to fixed values. Omitted values take the default demo cold.",
+  "description": "POST /api/demo/weather: switch the Ambient Weather to fixed values, or to live readings from FMI.\n\nIn fixed mode, omitted values take the default demo cold. In live mode give no values: they come from FMI every\n10 minutes, and a failed request keeps the last valid reading.",
   "properties": {
     "mode": {
       "$ref": "#/$defs/WeatherMode"
