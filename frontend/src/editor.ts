@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { getLayout, putLayout, type SensorUnit, type SiteLayout, type Stall } from './api';
 import { fromLonLat, groundZ, headingOf, toLonLat, turnOf, type XY } from './geo';
 import type { Lights } from './lights';
+import { stallModel } from './stall';
 import type { Twin } from './twin';
 
 const ICE = 0x6fd3ee;
@@ -46,6 +47,7 @@ export class Editor {
     $('turn-left').onclick = () => this.rotate(-15);
     $('turn-right').onclick = () => this.rotate(15);
     $('delete-item').onclick = () => this.remove();
+    $('place-market').onclick = () => void this.placeMarket();
     $('export-layout').onclick = () => this.download();
     $('clear-layout').onclick = () => this.clear();
     $('clear-layout').onblur = () => this.askClear(false);
@@ -167,6 +169,14 @@ export class Editor {
     });
   }
 
+  /** Adds the Christmas market's huts where the organisers' map has them. Everything else stays. */
+  private async placeMarket(): Promise<void> {
+    const { default: market } = await import('../../geodata/market-2026.json');
+    const own = this.layout.stalls.filter((s) => !market.stalls.some((m) => m.stall_id === s.stall_id));
+    this.setMode('look');
+    await this.save({ ...this.layout, stalls: [...own, ...market.stalls] });
+  }
+
   /** Removes everything, on the second click: there is no undo. */
   private clear(): void {
     if (!$('clear-layout').classList.contains('confirm')) return this.askClear(true);
@@ -251,7 +261,8 @@ function freeId(prefix: string, taken: string[]): string {
 function dispose(o: THREE.Object3D): void {
   o.removeFromParent();
   o.traverse((c) => {
-    if (c instanceof THREE.Mesh || c instanceof THREE.LineSegments) {
+    // Stall models share their geometry; only their selection outline is their own
+    if (c instanceof THREE.LineSegments || (c instanceof THREE.Mesh && !c.userData.shared)) {
       c.geometry.dispose();
       (c.material as THREE.Material).dispose();
     }
@@ -259,24 +270,16 @@ function dispose(o: THREE.Object3D): void {
 }
 
 function stallShape(s: Stall, bright: boolean): THREE.Object3D {
-  const g = new THREE.Group();
+  const g = stallModel(s.stall_id, s.width_m, s.depth_m, s.height_m);
   const [x, y] = fromLonLat(s.lon, s.lat);
   g.position.set(x, y, groundZ(x, y));
   g.rotation.z = turnOf(s.heading_deg);
   g.userData.id = s.stall_id;
-  const wall = s.height_m * 0.75;
-  // Local axes: the front faces +y
-  const body = new THREE.BoxGeometry(s.width_m, s.depth_m, wall).translate(0, 0, wall / 2);
-  const roof = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4).rotateX(Math.PI / 2);
-  roof.scale(s.width_m * 1.15, s.depth_m * 1.15, s.height_m - wall).translate(0, 0, (wall + s.height_m) / 2);
-  const counter = new THREE.PlaneGeometry(s.width_m * 0.8, wall * 0.45).rotateX(-Math.PI / 2).rotateZ(Math.PI).translate(0, s.depth_m / 2 + 0.02, wall * 0.6);
-  g.add(
-    new THREE.Mesh(body, new THREE.MeshBasicMaterial({ color: 0x4a2a22 })),
-    new THREE.Mesh(roof, new THREE.MeshBasicMaterial({ color: 0x8e99ad })),
-    new THREE.Mesh(counter, new THREE.MeshBasicMaterial({ color: 0xffc98a, side: THREE.DoubleSide })),
-    new THREE.LineSegments(new THREE.EdgesGeometry(body), new THREE.LineBasicMaterial({ color: bright ? ICE : 0x1c0f0c })),
-    new THREE.LineSegments(new THREE.EdgesGeometry(roof), new THREE.LineBasicMaterial({ color: bright ? ICE : 0x56617a })),
-  );
+  if (bright) {
+    const box = new THREE.BoxGeometry(s.width_m + 0.6, s.depth_m + 0.6, s.height_m + 0.1).translate(0, 0, s.height_m / 2);
+    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({ color: ICE })));
+    box.dispose();
+  }
   return g;
 }
 

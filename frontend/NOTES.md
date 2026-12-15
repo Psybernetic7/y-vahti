@@ -22,10 +22,22 @@ Set `YOVAHTI_BACKEND` to use a backend at another address.
 - The backend saves the layout in `data/layout.json` (gitignored), so it survives a restart. **Export layout** downloads a copy to share.
 - With no sensor placed, every Pole detects people within 25 m. Once one is placed, only placed sensors do. The demo's Reset button does not clear the layout.
 
-## Guided Routes
+## Christmas market 2026
+
+- **Place Christmas market** adds 60 huts and the two big tents from `geodata/market-2026.json`. Other placed items stay.
+- Positions, sizes and numbers were measured on the organisers' area map at https://joulutori.tampere.fi/en/info/. The map says it is illustrative. Its 8 lamp posts match our Poles within 0.8 m, and its grid squares are 5 m.
+- Which way a hut faces follows the map's handicraft badges, which sit on the customer side. Huts without a badge follow their neighbours.
+- Estimated from photos: heights, and the mix of colours. The colours are not matched hut by hut. The look is in `src/stall.ts`.
+- Left out: staff containers, stage, sauna, igloos and carousel.
+- Huts do not block a sensor's view or the simulated people yet.
+
+## Guided Routes (partly built, parked)
+
+Parked on 2026-12-15: the placed sensor device will show the direction on its own display, so more work here comes much later, if at all. What exists stays in.
 
 - A wandering person gets a route when their Stage rises above Normal: the backend picks the Poles, the viewer lights them and draws arrows to the door.
 - Warm Places and their opening hours are in `geodata/warm-places.geojson`. They come from OpenStreetMap and nobody has checked them on site.
+- Not done: asking the places to take part, hours for hotels and taxi ranks, and early mornings (about 05:00 to 10:00), when no reachable place is open. Only Hämpin Pizzeria and Hesburger can be reached today.
 
 ## Make the 3D files
 
@@ -48,3 +60,12 @@ The crop box looks odd on purpose: splat-transform turns the scan by 180°, so x
 - Tile buildings are cut away inside the scan area, so nothing is drawn twice.
 - The street map is a MapLibre picture drawn once and laid on the ground, so the camera can still go down to street level. It needs internet access; without it the ground stays plain.
 - Spark builds its level-of-detail data in the browser on every load. Building it beforehand would need Rust.
+
+## Still to do
+
+- **Cold Map** (Timo, 2026-12-15: not now). We have enough for a first version:
+  - Buildings: the tiles and the scan. Stalls: the site layout.
+  - Live wind and temperature: FMI open data, free and without a key. Stored query `fmi::observations::weather::simple`, `place=tampere`, parameters `t2m,ws_10min,wd_10min`. The station is about 2 km away, and single readings can be `NaN`, so keep the last valid one.
+  - Missing: the organisers' 9 weather stations in the centre. We have their IDs but no way to read them outside Reality Twin (`docs/iot-sensors.md`). Without them the map is an estimate that nobody has checked.
+  - Backend work: fetch the weather (now fixed at -15.2 °C and 6.4 m/s), replace `uniform_cold_map` in `engine.py` with one value per spot, and add an address the viewer can read the map from. Keep a switch for fixed cold weather for the demo.
+- **Camera shots** (Timo, 2026-12-15: not now). Unfinished code is in a git stash on Timo's PC.
