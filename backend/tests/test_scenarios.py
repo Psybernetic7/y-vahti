@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from yovahti.contracts import Concern, ScenarioName, Stage
 from yovahti.engine import Engine
 from yovahti.poles import load_poles
+from yovahti.routing import load_buildings
 from yovahti.scenarios import ScenarioSource
 from yovahti.weather import Weather
 
@@ -19,7 +20,7 @@ def play(name: ScenarioName, minutes: int, tick_s: int = 60):
     A state is kept once a minute. The engine scores what it sees at each tick, so a person who changes
     within a minute needs shorter ticks."""
     poles = load_poles()
-    engine, source = Engine(COLD, poles=poles), ScenarioSource(poles)
+    engine, source = Engine(COLD, poles=poles, buildings=load_buildings()), ScenarioSource(poles)
     source.start(name, T0)
     states, poles_seen = [], set()
     for k in range(1, minutes * 60 // tick_s + 1):

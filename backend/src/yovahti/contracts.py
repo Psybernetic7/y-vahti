@@ -133,6 +133,9 @@ class LiveState(Contract):
     weather_observed_at: AwareDatetime | None = Field(
         description="When the live reading was observed; null in fixed mode"
     )
+    cold_map_version: int = Field(
+        ge=0, description="Changes whenever the Cold Map does; reload the map only when this moves"
+    )
     active_incidents: list[Incident]
     light_commands: list[LightCommand] = Field(description="Only Poles that differ from their normal state")
     voice_prompts: list[VoicePrompt] = Field(description="Play once each; empty most ticks")

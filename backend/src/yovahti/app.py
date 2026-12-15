@@ -33,10 +33,12 @@ TICK_WALL_S = 1.0  # how often clients get a LiveState, in real seconds, whateve
 
 clock = ScaledClock(start=datetime.now(UTC), speed=1.0)  # speed 1 = real time
 poles = load_poles()
+buildings = load_buildings()
 engine = Engine(
     FIXED_WEATHER,
     poles=poles,
-    planner=RoutePlanner(poles, load_warm_places(), load_buildings()),
+    planner=RoutePlanner(poles, load_warm_places(), buildings),
+    buildings=buildings,
 )
 scenarios = ScenarioSource(poles)
 WEATHER_MODE_ENV = "YOVAHTI_WEATHER_MODE"
@@ -77,6 +79,7 @@ async def broadcast_forever() -> None:
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     apply_startup_weather()
     scenarios.layout = load_layout(LAYOUT_FILE, poles)
+    engine.set_stalls(scenarios.layout.stalls)
     task = asyncio.create_task(broadcast_forever())
     yield
     task.cancel()
@@ -159,6 +162,7 @@ async def put_layout(layout: SiteLayout) -> SiteLayout:
         raise HTTPException(422, str(error)) from error
     save_layout(layout, LAYOUT_FILE)
     scenarios.layout = layout
+    engine.set_stalls(layout.stalls)
     return layout
 
 

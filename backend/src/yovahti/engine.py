@@ -7,12 +7,12 @@ so live, sped-up demo and replay all run this same code.
 import math
 import secrets
 from collections import deque
-from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 
 from pyproj import Transformer
 
+from yovahti.coldmap import BUILDING_HEIGHT_M, ColdMap, Obstacle, stall_obstacle, wind_dir_moved
 from yovahti.contracts import (
     Concern,
     GuidedRoute,
@@ -25,23 +25,16 @@ from yovahti.contracts import (
     Posture,
     SensorEvent,
     Stage,
+    Stall,
     VoicePrompt,
     WeatherMode,
 )
 from yovahti.poles import Pole, nearest_pole
-from yovahti.routing import Route, RoutePlanner
+from yovahti.routing import Building, Route, RoutePlanner
 from yovahti.warm_places import WarmPlace, is_open
 from yovahti.weather import Weather, wind_chill_c
 
 _to_3067 = Transformer.from_crs(4326, 3067, always_xy=True)
-
-# (easting, northing, weather) -> wind chill °C at that spot. The real Cold Map plugs in here.
-ColdMap = Callable[[float, float, Weather], float]
-
-
-def uniform_cold_map(e: float, n: float, w: Weather) -> float:
-    return wind_chill_c(w.temp_c, w.wind_ms)
-
 
 @dataclass(frozen=True)
 class Params:
@@ -106,20 +99,25 @@ class Engine:
         self,
         weather: Weather,
         params: Params | None = None,
-        cold_map: ColdMap = uniform_cold_map,
         poles: list[Pole] | None = None,
         planner: RoutePlanner | None = None,
+        buildings: list[Building] | None = None,
     ):
         self.weather = weather
         self.weather_mode = WeatherMode.FIXED
         self.weather_observed_at: datetime | None = None
         self.params = params or Params()
-        self.cold_map = cold_map
         self.poles = poles or []  # without Poles, a Track's Pole is whichever one last saw it
         self.planner = planner  # without one there are no Guided Routes
         self.tracks: dict[str, Track] = {}
         self._sensor_ids: dict[tuple[str, str], str] = {}  # (pole_id, sensor_track_id) -> track_id
         self._last_step: datetime | None = None
+        # The Cold Map: buildings are fixed, stalls come with the layout, wind direction with the weather
+        self._buildings = [Obstacle(b.edges, BUILDING_HEIGHT_M) for b in buildings or []]
+        self._stalls: list[Obstacle] = []
+        self.cold_map: ColdMap | None = None
+        self.cold_map_version = 0
+        self._rebuild_cold_map()
 
     def reset(self) -> None:
         """Forget every Track (the demo's Reset button)."""
@@ -130,7 +128,34 @@ class Engine:
         self, weather: Weather, mode: WeatherMode = WeatherMode.FIXED, observed_at: datetime | None = None
     ) -> None:
         """Take new Ambient Weather from the caller; the engine never fetches it (ADR 0001)."""
+        changed = weather != self.weather
         self.weather, self.weather_mode, self.weather_observed_at = weather, mode, observed_at
+        if self.cold_map is not None and wind_dir_moved(weather.wind_dir_deg, self.cold_map.wind_dir_deg):
+            self._rebuild_cold_map()  # bumps the version
+        elif changed:
+            self.cold_map_version += 1  # same shelter, new values
+
+    def set_stalls(self, stalls: list[Stall]) -> None:
+        """The stalls in the current site layout; they shelter the wind like buildings do."""
+        self._stalls = [stall_obstacle(s) for s in stalls]
+        self._rebuild_cold_map()
+
+    def _rebuild_cold_map(self) -> None:
+        """Shelter factors from the obstacles and the wind direction. Without Poles there is no grid."""
+        if self.poles:
+            bounds = (
+                min(p.e for p in self.poles),
+                min(p.n for p in self.poles),
+                max(p.e for p in self.poles),
+                max(p.n for p in self.poles),
+            )
+            self.cold_map = ColdMap(bounds, self._buildings + self._stalls, self.weather.wind_dir_deg)
+        self.cold_map_version += 1
+
+    def _local_wind_chill(self, e: float, n: float) -> float:
+        if self.cold_map is None:
+            return wind_chill_c(self.weather.temp_c, self.weather.wind_ms)
+        return self.cold_map.wind_chill_c(e, n, self.weather)
 
     # --- input -----------------------------------------------------------------
 
@@ -194,7 +219,7 @@ class Engine:
         voice: list[VoicePrompt] = []
         lights: dict[str, tuple[float, LightCommand]] = {}
         for t in self.tracks.values():
-            wc = self.cold_map(t.e, t.n, self.weather)
+            wc = self._local_wind_chill(t.e, t.n)
             t.concern = self._concern(t)
             if t.concern is not None:
                 t.last_concern = t.concern
@@ -257,6 +282,7 @@ class Engine:
             wind_dir_deg=self.weather.wind_dir_deg % 360,
             weather_mode=self.weather_mode,
             weather_observed_at=self.weather_observed_at,
+            cold_map_version=self.cold_map_version,
             active_incidents=incidents,
             light_commands=[cmd for _, cmd in lights.values()],
             voice_prompts=voice,

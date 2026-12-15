@@ -299,6 +299,12 @@
       "description": "When the live reading was observed; null in fixed mode",
       "title": "Weather Observed At"
     },
+    "cold_map_version": {
+      "description": "Changes whenever the Cold Map does; reload the map only when this moves",
+      "minimum": 0,
+      "title": "Cold Map Version",
+      "type": "integer"
+    },
     "active_incidents": {
       "items": {
         "$ref": "#/$defs/Incident"
@@ -330,6 +336,7 @@
     "wind_dir_deg",
     "weather_mode",
     "weather_observed_at",
+    "cold_map_version",
     "active_incidents",
     "light_commands",
     "voice_prompts"

@@ -44,8 +44,9 @@ def lost_wanderer(t: float):
 def tram_stop_sitter(t: float):
     # Waiting for the night tram on Hämeenkatu by the sauna. After a few seconds of shifting about they
     # sit still and get cold enough for a Check-in (about 4 min). From then on they stir now and then,
-    # 90 s in every 150 s, which keeps them at Check-in: a Patrol Alert is the collapse scenario's job
-    still = t >= 6 and (t < 4 * 60 or (t - 4 * 60) % 150 < 60)
+    # 80 s in every 150 s, which keeps them at Check-in: a Patrol Alert is the collapse scenario's job.
+    # Buildings shelter this spot (the Cold Map gives about -20.6 °C wind chill), so risk builds slowly
+    still = t >= 6 and (t < 4 * 60 or (t - 4 * 60) % 150 < 70)
     return (327600, 6822516, Posture.SITTING, 0.05 if still else 0.4, 11.0 if still else 15.0)
 
 

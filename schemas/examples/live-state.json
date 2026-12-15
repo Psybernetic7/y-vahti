@@ -5,6 +5,7 @@
   "wind_dir_deg": 200,
   "weather_mode": "fixed",
   "weather_observed_at": null,
+  "cold_map_version": 3,
   "active_incidents": [
     {
       "track_id": "trk_7f3a",
