@@ -1,0 +1,168 @@
+{
+  "$defs": {
+    "SensorUnit": {
+      "additionalProperties": false,
+      "description": "A placed Sensor Unit. It sees bodies within range_m and half of fov_deg to either side of heading_deg.",
+      "properties": {
+        "unit_id": {
+          "examples": [
+            "UNIT_01"
+          ],
+          "minLength": 1,
+          "title": "Unit Id",
+          "type": "string"
+        },
+        "mount_id": {
+          "description": "The pole_id or stall_id it is mounted on",
+          "examples": [
+            "POLE_04"
+          ],
+          "minLength": 1,
+          "title": "Mount Id",
+          "type": "string"
+        },
+        "lon": {
+          "description": "WGS84 longitude, degrees",
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Lon",
+          "type": "number"
+        },
+        "lat": {
+          "description": "WGS84 latitude, degrees",
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Lat",
+          "type": "number"
+        },
+        "height_m": {
+          "default": 2.5,
+          "description": "Above the ground",
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "title": "Height M",
+          "type": "number"
+        },
+        "heading_deg": {
+          "description": "Direction it faces, degrees from north",
+          "exclusiveMaximum": 360,
+          "minimum": 0,
+          "title": "Heading Deg",
+          "type": "number"
+        },
+        "range_m": {
+          "default": 6.0,
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "title": "Range M",
+          "type": "number"
+        },
+        "fov_deg": {
+          "default": 120.0,
+          "description": "Full width of the horizontal field of view",
+          "exclusiveMinimum": 0,
+          "maximum": 360,
+          "title": "Fov Deg",
+          "type": "number"
+        }
+      },
+      "required": [
+        "unit_id",
+        "mount_id",
+        "lon",
+        "lat",
+        "heading_deg"
+      ],
+      "title": "SensorUnit",
+      "type": "object"
+    },
+    "Stall": {
+      "additionalProperties": false,
+      "description": "A market stall: a box centred on lon/lat.",
+      "properties": {
+        "stall_id": {
+          "examples": [
+            "STALL_01"
+          ],
+          "minLength": 1,
+          "title": "Stall Id",
+          "type": "string"
+        },
+        "lon": {
+          "description": "WGS84 longitude, degrees",
+          "maximum": 180,
+          "minimum": -180,
+          "title": "Lon",
+          "type": "number"
+        },
+        "lat": {
+          "description": "WGS84 latitude, degrees",
+          "maximum": 90,
+          "minimum": -90,
+          "title": "Lat",
+          "type": "number"
+        },
+        "heading_deg": {
+          "description": "Direction the front faces, degrees from north",
+          "exclusiveMaximum": 360,
+          "minimum": 0,
+          "title": "Heading Deg",
+          "type": "number"
+        },
+        "width_m": {
+          "description": "Side to side, seen from the front",
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "title": "Width M",
+          "type": "number"
+        },
+        "depth_m": {
+          "description": "Front to back",
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "title": "Depth M",
+          "type": "number"
+        },
+        "height_m": {
+          "exclusiveMinimum": 0,
+          "maximum": 100,
+          "title": "Height M",
+          "type": "number"
+        }
+      },
+      "required": [
+        "stall_id",
+        "lon",
+        "lat",
+        "heading_deg",
+        "width_m",
+        "depth_m",
+        "height_m"
+      ],
+      "title": "Stall",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Everything placed on the square. PUT replaces the whole layout, never merges.",
+  "properties": {
+    "stalls": {
+      "items": {
+        "$ref": "#/$defs/Stall"
+      },
+      "title": "Stalls",
+      "type": "array"
+    },
+    "sensor_units": {
+      "description": "When empty, every Pole is taken to have a Sensor Unit",
+      "items": {
+        "$ref": "#/$defs/SensorUnit"
+      },
+      "title": "Sensor Units",
+      "type": "array"
+    }
+  },
+  "title": "SiteLayout",
+  "type": "object",
+  "$id": "https://github.com/Psybernetic7/y-vahti/schemas/site-layout.schema.json"
+}

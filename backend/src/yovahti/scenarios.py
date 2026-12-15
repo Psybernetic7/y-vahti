@@ -1,7 +1,8 @@
 """Scripted people for the demo and tests: a Detection source that plays scenarios on the engine clock.
 
-Each scenario is a path through the square in EPSG:3067. A body is reported by the nearest Pole
-within sensor range, under a Pole-specific sensor_track_id, like real Sensor Units would.
+Each scenario is a path through the square in EPSG:3067. A body is reported by the nearest placed
+Sensor Unit that can see it, under a unit-specific sensor_track_id, like real Sensor Units would.
+While no Sensor Units are placed, every Pole counts as one that sees all around it.
 """
 
 import math
@@ -12,8 +13,9 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from pyproj import Transformer
+from pyproj.enums import TransformDirection
 
-from yovahti.contracts import Detection, Posture, ScenarioName, SensorEvent
+from yovahti.contracts import Detection, Posture, ScenarioName, SensorEvent, SensorUnit, SiteLayout
 from yovahti.poles import Pole, nearest_pole
 
 _to_wgs = Transformer.from_crs(3067, 4326, always_xy=True)
@@ -59,6 +61,17 @@ SCRIPTS: dict[ScenarioName, Script] = {
 }
 
 
+def unit_distance(unit: SensorUnit, lon: float, lat: float) -> float | None:
+    """Horizontal metres from the Sensor Unit to a body, or None if the body is out of its range or view.
+    Worked out from lon/lat because headings count from true north, which is 2.8° off grid north here."""
+    m_per_deg = 111_320
+    east = (lon - unit.lon) * m_per_deg * math.cos(math.radians(unit.lat))
+    north = (lat - unit.lat) * m_per_deg
+    d = math.hypot(east, north)
+    off_axis = (math.degrees(math.atan2(east, north)) - unit.heading_deg + 180) % 360 - 180
+    return d if d <= unit.range_m and abs(off_axis) <= unit.fov_deg / 2 else None
+
+
 @dataclass
 class Actor:
     actor_id: str
@@ -70,6 +83,7 @@ class Actor:
 class ScenarioSource:
     def __init__(self, poles: list[Pole], sensor_range_m: float = 25.0, cadence_s: float = 1.0) -> None:
         self.poles = poles
+        self.layout = SiteLayout()
         self.sensor_range_m = sensor_range_m
         self.cadence = timedelta(seconds=cadence_s)
         self.actors: dict[str, Actor] = {}
@@ -95,7 +109,7 @@ class ScenarioSource:
         return out
 
     def _events_at(self, t: datetime) -> list[SensorEvent]:
-        by_pole: dict[str, list[Detection]] = {}
+        by_sensor: dict[tuple[str, str], list[Detection]] = {}
         for actor in list(self.actors.values()):
             elapsed = (t - actor.start).total_seconds()
             if elapsed < 0:
@@ -106,13 +120,13 @@ class ScenarioSource:
                 continue
             e, n, posture, motion, bpm = reading
             e, n = e + actor.rng.gauss(0, 0.15), n + actor.rng.gauss(0, 0.15)
-            pole = nearest_pole(self.poles, e, n, self.sensor_range_m)
-            if pole is None:  # blind spot: nobody sees them
-                continue
             lon, lat = _to_wgs.transform(e, n)
-            by_pole.setdefault(pole.pole_id, []).append(
+            sensor = self._seen_by(e, n, lon, lat)
+            if sensor is None:  # blind spot: nobody sees them
+                continue
+            by_sensor.setdefault(sensor, []).append(
                 Detection(
-                    sensor_track_id=f"{pole.pole_id}:{actor.actor_id[-4:]}",
+                    sensor_track_id=f"{sensor[1]}:{actor.actor_id[-4:]}",
                     lon=lon,
                     lat=lat,
                     posture=posture,
@@ -121,5 +135,21 @@ class ScenarioSource:
                 )
             )
         return [
-            SensorEvent(pole_id=pid, timestamp=t, source="simulator", detections=dets) for pid, dets in by_pole.items()
+            SensorEvent(pole_id=pid, timestamp=t, source="simulator", detections=dets)
+            for (pid, _), dets in by_sensor.items()
         ]
+
+    def _seen_by(self, e: float, n: float, lon: float, lat: float) -> tuple[str, str] | None:
+        """(pole_id, ID of the Sensor Unit) of the nearest one that sees a body here."""
+        if not self.layout.sensor_units:
+            pole = nearest_pole(self.poles, e, n, self.sensor_range_m)
+            return (pole.pole_id, pole.pole_id) if pole else None
+        seen = [(d, u) for u in self.layout.sensor_units if (d := unit_distance(u, lon, lat)) is not None]
+        if not seen:
+            return None
+        unit = min(seen, key=lambda s: s[0])[1]
+        if any(p.pole_id == unit.mount_id for p in self.poles):
+            return unit.mount_id, unit.unit_id
+        # On a stall: SensorEvent needs a Pole, so report through the nearest one
+        pole = nearest_pole(self.poles, *_to_wgs.transform(unit.lon, unit.lat, direction=TransformDirection.INVERSE))
+        return (pole.pole_id, unit.unit_id) if pole else None

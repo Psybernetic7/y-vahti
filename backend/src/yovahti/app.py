@@ -9,17 +9,24 @@ from datetime import UTC, datetime
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 
 from yovahti.clock import ScaledClock
-from yovahti.contracts import DemoScenario, DemoSpeed, OperatorAction, ScenarioName, SensorEvent
+from yovahti.contracts import DemoScenario, DemoSpeed, OperatorAction, ScenarioName, SensorEvent, SiteLayout
 from yovahti.engine import Engine
+from yovahti.layout import LAYOUT_FILE, check_layout, load_layout, save_layout
 from yovahti.poles import POLES_FILE, load_poles
+from yovahti.routing import RoutePlanner, load_buildings
 from yovahti.scenarios import ScenarioSource
+from yovahti.warm_places import WARM_PLACES_FILE, load_warm_places
 from yovahti.weather import Weather
 
 TICK_WALL_S = 1.0  # how often clients get a LiveState, in real seconds, whatever the clock speed
 
 clock = ScaledClock(start=datetime.now(UTC), speed=1.0)  # speed 1 = real time
 poles = load_poles()
-engine = Engine(Weather(temp_c=-15.2, wind_ms=6.4, wind_dir_deg=200), poles=poles)
+engine = Engine(
+    Weather(temp_c=-15.2, wind_ms=6.4, wind_dir_deg=200),
+    poles=poles,
+    planner=RoutePlanner(poles, load_warm_places(), load_buildings()),
+)
 scenarios = ScenarioSource(poles)
 clients: set[WebSocket] = set()
 
@@ -44,6 +51,7 @@ async def broadcast_forever() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    scenarios.layout = load_layout(LAYOUT_FILE, poles)
     task = asyncio.create_task(broadcast_forever())
     yield
     task.cancel()
@@ -93,6 +101,29 @@ async def demo_reset() -> dict[str, float]:
 async def get_poles() -> dict:
     """The Poles as GeoJSON, for the map."""
     return json.loads(POLES_FILE.read_text(encoding="utf-8"))
+
+
+@app.get("/api/warm-places")
+async def get_warm_places() -> dict:
+    """The Warm Places as GeoJSON, for the map."""
+    return json.loads(WARM_PLACES_FILE.read_text(encoding="utf-8"))
+
+
+@app.get("/api/layout")
+async def get_layout() -> SiteLayout:
+    return scenarios.layout
+
+
+@app.put("/api/layout")
+async def put_layout(layout: SiteLayout) -> SiteLayout:
+    """Replace the whole layout."""
+    try:
+        check_layout(layout, poles)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
+    save_layout(layout, LAYOUT_FILE)
+    scenarios.layout = layout
+    return layout
 
 
 @app.websocket("/ws/live")

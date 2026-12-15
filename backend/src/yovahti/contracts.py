@@ -166,10 +166,48 @@ class DemoSpeed(Contract):
     speed: float = Field(gt=0, le=600, examples=[60])
 
 
+# --- E. frontend layout editor <-> backend: GET and PUT /api/layout -------------
+
+
+class Stall(Contract):
+    """A market stall: a box centred on lon/lat."""
+
+    stall_id: str = Field(min_length=1, examples=["STALL_01"])
+    lon: Lon
+    lat: Lat
+    heading_deg: float = Field(ge=0, lt=360, description="Direction the front faces, degrees from north")
+    width_m: float = Field(gt=0, le=100, description="Side to side, seen from the front")
+    depth_m: float = Field(gt=0, le=100, description="Front to back")
+    height_m: float = Field(gt=0, le=100)
+
+
+class SensorUnit(Contract):
+    """A placed Sensor Unit. It sees bodies within range_m and half of fov_deg to either side of heading_deg."""
+
+    unit_id: str = Field(min_length=1, examples=["UNIT_01"])
+    mount_id: str = Field(min_length=1, description="The pole_id or stall_id it is mounted on", examples=["POLE_04"])
+    lon: Lon
+    lat: Lat
+    height_m: float = Field(default=2.5, gt=0, le=100, description="Above the ground")
+    heading_deg: float = Field(ge=0, lt=360, description="Direction it faces, degrees from north")
+    range_m: float = Field(default=6.0, gt=0, le=100)
+    fov_deg: float = Field(default=120.0, gt=0, le=360, description="Full width of the horizontal field of view")
+
+
+class SiteLayout(Contract):
+    """Everything placed on the square. PUT replaces the whole layout, never merges."""
+
+    stalls: list[Stall] = Field(default_factory=list)
+    sensor_units: list[SensorUnit] = Field(
+        default_factory=list, description="When empty, every Pole is taken to have a Sensor Unit"
+    )
+
+
 CONTRACTS: dict[str, type[Contract]] = {
     "sensor-event": SensorEvent,
     "live-state": LiveState,
     "operator-action": OperatorAction,
     "demo-scenario": DemoScenario,
     "demo-speed": DemoSpeed,
+    "site-layout": SiteLayout,
 }
