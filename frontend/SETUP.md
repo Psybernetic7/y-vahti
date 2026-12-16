@@ -29,12 +29,14 @@ y-vahti/
     derived/
       viewer/                     what the viewer loads (about 245 MB)
         ground.json               height of the ground
+        bridge.spz                the scan of the bridge by the dam, 1.5 MB
         square-fast.spz           the scan of the square, 51 MB
         square.spz                the full scan, 138 MB, only for ?scan=full
         keskustori_tile1.glb      the city buildings, 11 to 16 MB each
         keskustori_tile2.glb
         keskustori_tile3.glb
         keskustori_tile4.glb
+      city-photo/                 copy of the city's aerial photo, 8 MB; the viewer makes it itself
     places/
       google-places.json          opening hours and businesses from Google, see step 6
     raw/
@@ -52,7 +54,7 @@ The Reality Twin files come from the organisers. Don't commit them or put them a
 
 ## 4. Add the keys
 
-Keys are only for the photos in the "Ground" menu and for step 6. Without them everything else works, and the ground is the street map.
+Keys are only for the photos in the "Ground" menu and for step 6. Without them everything else works, including the city's own aerial photo, which needs no key.
 
 Copy the example file, then fill in the keys you have:
 

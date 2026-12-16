@@ -1,9 +1,10 @@
-// An aerial photo as the ground, from Mapbox or Google. The dev server adds the key to these requests
-// (see vite.config.ts), so the keys never reach the page.
+// An aerial photo as the ground, from the City of Tampere, Mapbox or Google. The dev server
+// fetches it: it keeps a copy of the city's (tools/city.ts) and adds the keys of the other two (vite.config.ts).
 import * as THREE from 'three';
+import { clearRoofs } from './busstation';
 import { toLonLat } from './geo';
 
-export type PhotoSource = 'mapbox' | 'google';
+export type PhotoSource = 'city' | 'mapbox' | 'google';
 
 const TILE = 256;
 const AT_ONCE = 6; // the service turns away bursts of requests
@@ -29,7 +30,7 @@ export async function aerialPhoto(
   height: (x: number, y: number) => number,
   material: THREE.MeshBasicMaterial,
 ): Promise<THREE.Mesh> {
-  const p = source === 'mapbox' ? await mapbox(area) : await google(area, zoom);
+  const p = source === 'city' ? await city(area) : source === 'mapbox' ? await mapbox(area) : await google(area, zoom);
 
   const geometry = new THREE.PlaneGeometry(area.x1 - area.x0, area.y1 - area.y0, cells, cells);
   geometry.translate((area.x0 + area.x1) / 2, (area.y0 + area.y1) / 2, 0);
@@ -80,6 +81,34 @@ async function google(area: Area, zoom: number): Promise<Picture> {
     throw e;
   }
   return { canvas, zoom, col: left, row: top, cols, rows };
+}
+
+const CITY_PIXELS = 6144; // at most, along the longer side
+
+/** Exactly the area, in 3 x 3 pieces. The city's photo has 0.125 m pixels. */
+async function city(area: Area): Promise<Picture> {
+  const [l, r, t, b] = extent(area, 0);
+  const wide = area.x1 - area.x0 > area.y1 - area.y0 ? area.x1 - area.x0 : area.y1 - area.y0;
+  const scale = Math.min(CITY_PIXELS, wide / 0.125) / Math.max(r - l, b - t) / 3;
+  const [w, h] = [Math.round((r - l) * scale), Math.round((b - t) * scale)];
+  const canvas = document.createElement('canvas');
+  canvas.width = w * 3;
+  canvas.height = h * 3;
+  const g = canvas.getContext('2d')!;
+  const metres = (part: number) => (part - 0.5) * 2 * Math.PI * 6378137;
+  const piece = async (i: number, k: number) => {
+    const [x0, x1] = [i, i + 1].map((n) => metres(l + ((r - l) * n) / 3));
+    const [y1, y0] = [k, k + 1].map((n) => -metres(t + ((b - t) * n) / 3));
+    const res = await fetch(`/aerial/city?bbox=${x0},${y0},${x1},${y1}&width=${w}&height=${h}`);
+    if (!res.ok) throw new Error(await res.text());
+    g.drawImage(await createImageBitmap(await res.blob()), i * w, k * h);
+  };
+  await Promise.all([0, 1, 2].flatMap((i) => [0, 1, 2].map((k) => piece(i, k))));
+  clearRoofs(g, (x, y) => {
+    const [col, row] = tileAt(x, y, 0);
+    return [((col - l) / (r - l)) * canvas.width, ((row - t) / (b - t)) * canvas.height];
+  });
+  return { canvas, zoom: 0, col: l, row: t, cols: r - l, rows: b - t };
 }
 
 /** One picture that just covers the area: 2560 pixels, which Mapbox counts as 1280, or 2.5 of its 512-pixel tiles. */

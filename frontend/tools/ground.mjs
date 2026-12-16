@@ -38,5 +38,7 @@ const out = low.map((_, i) => {
         if (Number.isFinite(low[y * NX + x])) near.push(low[y * NX + x]);
   return Math.round((near.length ? median(near) : all) * 100) / 100;
 });
-writeFileSync(OUT, JSON.stringify({ x0: X0, y0: Y0, nx: NX, ny: NY, step: 1, median: all, z: out }));
+// seen: 1 where the scan has the spot, 0 where the height is only filled in from around it
+const seen = low.map((z) => (Number.isFinite(z) ? 1 : 0)).join('');
+writeFileSync(OUT, JSON.stringify({ x0: X0, y0: Y0, nx: NX, ny: NY, step: 1, median: all, z: out, seen }));
 console.log(`${total} splats, median ground z ${all.toFixed(2)}, empty cells ${low.filter(Number.isNaN).length}`);

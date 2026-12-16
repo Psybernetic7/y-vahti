@@ -39,7 +39,7 @@ ground.onchange = async () => {
     await twin.setAerial(null);
     hud.loading((e as Error).message);
   }
-  for (const s of ['mapbox', 'google']) document.getElementById(`${s}-credit`)!.hidden = ground.value !== s;
+  for (const s of ['city', 'mapbox', 'google']) document.getElementById(`${s}-credit`)!.hidden = ground.value !== s;
   if (ground.value === 'google') await showGoogleCredit();
 };
 
@@ -51,7 +51,7 @@ async function showGoogleCredit(): Promise<void> {
   document.getElementById('google-copyright')!.textContent = copyright;
   document.getElementById('google-calls')!.textContent = `Google calls today: ${calls}`;
 }
-input('show-tiles').onchange = () => (twin.tiles.visible = input('show-tiles').checked);
+input('show-tiles').onchange = () => twin.showBuildings(input('show-tiles').checked);
 input('show-poles').onchange = () => lights && (lights.group.visible = input('show-poles').checked);
 input('show-cold-map').onchange = () => (coldMap.visible = input('show-cold-map').checked);
 hud.onFocus = (id) => {
@@ -117,7 +117,8 @@ try {
   await twin.loadTiles((done, total) => hud.loading(`Loading city buildings ${done} of ${total}`));
   console.info(`all loaded after ${((performance.now() - t0) / 1000).toFixed(1)} s`);
   hud.loading('');
-  await twin.loadStreets();
+  await twin.loadStreets(); // also what stays when the photo does not load, e.g. offline
+  if (ground.value === 'city') ground.dispatchEvent(new Event('change')); // the ground to start with
 } catch (e) {
   hud.loading(`Could not load the 3D model: ${(e as Error).message}`);
 }

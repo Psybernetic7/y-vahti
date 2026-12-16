@@ -5,6 +5,7 @@ import * as maplibre from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
 import * as THREE from 'three';
 import { toLonLat } from './geo';
+import { landZ } from './terrain';
 
 maplibre.setWorkerUrl(workerUrl);
 
@@ -12,12 +13,9 @@ const STYLE = 'https://tiles.openfreemap.org/styles/dark';
 const CENTRE: [number, number] = [0, 150]; // middle of the four tiles, scan-local metres
 const SIZE_M = 2300;
 const SIZE_PX = 2048;
-const CELLS = 60;
+export const GROUND_CELLS = 460; // along each side, 5 m each
 
-/** Where the ground is known: x, y, z in scan-local metres. */
-export type GroundPoint = [number, number, number];
-
-export async function streetMap(points: GroundPoint[], fallbackZ: number, material: THREE.MeshBasicMaterial): Promise<THREE.Mesh> {
+export async function streetMap(material: THREE.MeshBasicMaterial): Promise<THREE.Mesh> {
   const box = document.createElement('div');
   box.style.cssText = `position:fixed;left:-99999px;top:0;width:${SIZE_PX}px;height:${SIZE_PX}px`;
   document.body.append(box);
@@ -48,7 +46,7 @@ export async function streetMap(points: GroundPoint[], fallbackZ: number, materi
       });
     });
 
-    const geometry = new THREE.PlaneGeometry(SIZE_M, SIZE_M, CELLS, CELLS);
+    const geometry = new THREE.PlaneGeometry(SIZE_M, SIZE_M, GROUND_CELLS, GROUND_CELLS);
     geometry.translate(CENTRE[0], CENTRE[1], 0);
     const pos = geometry.attributes.position;
     const uv = geometry.attributes.uv;
@@ -57,7 +55,7 @@ export async function streetMap(points: GroundPoint[], fallbackZ: number, materi
       const y = pos.getY(i);
       const p = map.project(toLonLat([x, y]));
       uv.setXY(i, p.x / SIZE_PX, 1 - p.y / SIZE_PX);
-      pos.setZ(i, heightAt(points, x, y, fallbackZ) - 0.3);
+      pos.setZ(i, landZ(x, y) - 0.05);
     }
     geometry.computeBoundingSphere();
 
@@ -74,16 +72,4 @@ export async function streetMap(points: GroundPoint[], fallbackZ: number, materi
     map.remove();
     box.remove();
   }
-}
-
-/** Ground height between known points: the nearest ones count most. */
-export function heightAt(points: GroundPoint[], x: number, y: number, fallback: number): number {
-  let sum = fallback * 1e-6;
-  let weight = 1e-6;
-  for (const [px, py, pz] of points) {
-    const w = 1 / ((px - x) ** 2 + (py - y) ** 2 + 400) ** 1.5;
-    sum += pz * w;
-    weight += w;
-  }
-  return sum / weight;
 }

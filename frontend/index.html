@@ -33,7 +33,8 @@
       <label><input type="checkbox" id="sound" /> Voice</label>
       <label>Ground
         <select id="ground">
-          <option value="map" selected>Street map</option>
+          <option value="map">Street map</option>
+          <option value="city" selected>Photo: City of Tampere</option>
           <option value="mapbox">Photo: Mapbox</option>
           <option value="google">Photo: Google</option>
         </select>
@@ -42,7 +43,9 @@
       <p id="loading" role="status"></p>
       <p id="fps"></p>
       <p class="credit">Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>, <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a></p>
+      <p class="credit">Ground heights © <a href="https://www.maanmittauslaitos.fi/en/opendata-licence-cc40" target="_blank" rel="noreferrer">National Land Survey of Finland</a> 12/2026</p>
       <p class="credit" id="hours-credit" translate="no" hidden></p>
+      <p class="credit" id="city-credit" hidden>Aerial photo © <a href="https://www.tampere.fi/kartta" target="_blank" rel="noreferrer">City of Tampere</a></p>
       <p class="credit" id="mapbox-credit" hidden>© <a href="https://www.mapbox.com/" target="_blank" rel="noreferrer">Mapbox</a> © <a href="https://www.maxar.com/" target="_blank" rel="noreferrer">Maxar</a> <a href="https://apps.mapbox.com/feedback/#/23.7607/61.498/16" target="_blank" rel="noreferrer">Improve this map</a></p>
       <p class="credit" id="google-credit" hidden><span translate="no">Google Maps</span> <span id="google-copyright"></span><br /><span id="google-calls"></span></p>
     </section>

@@ -1,6 +1,7 @@
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, join, normalize, resolve } from 'node:path';
 import { defineConfig, loadEnv, type Plugin } from 'vite';
+import { city } from './tools/city';
 import { google } from './tools/google';
 
 const BACKEND = process.env.YOVAHTI_BACKEND ?? 'http://127.0.0.1:8000';
@@ -40,7 +41,7 @@ function serveFolders(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [serveFolders(), google(KEYS.GOOGLE_MAPS_KEY ?? '')],
+  plugins: [serveFolders(), city(), google(KEYS.GOOGLE_MAPS_KEY ?? '')],
   server: {
     host: '127.0.0.1',
     port: 5173,

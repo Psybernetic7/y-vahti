@@ -66,6 +66,7 @@ They are too big for git, so they live in `data/derived/viewer/` (gitignored). T
 ```powershell
 node tools/compress-tile.mjs keskustori_tile1.glb   # and tile2, tile3, tile4
 node tools/ground.mjs
+node tools/bridge.mjs
 npx splat-transform -w ../data/raw/realitytwin/RT_Export.ply -N -B "-160,-217,-1000,85,49,1000" -V "opacity,gt,0.1" ../data/derived/viewer/square.spz
 npx splat-transform -w ../data/raw/realitytwin/RT_Export.ply -N -B "-160,-217,-1000,85,49,1000" -V "opacity,gt,0.1" -d 3000000 ../data/derived/viewer/_tmp.ply
 npx splat-transform -w ../data/derived/viewer/_tmp.ply ../data/derived/viewer/square-fast.spz
@@ -77,7 +78,10 @@ The crop box looks odd on purpose: splat-transform turns the scan by 180°, so x
 
 - The tiles and the scan share one coordinate system (the scan's local metres, z up). No shift is needed. `geodata/realitytwin-to-epsg3067.json` converts to map coordinates.
 - Tile textures were the heavy part: 1.95 GB became 56 MB with KTX2 at 1024 px near the square and 512 px beyond 350 m.
-- Tile buildings are cut away inside the scan area, so nothing is drawn twice.
+- Buildings well inside the scan come from the scan. Those less than 20 m from its edge, or across it, come whole from the city's model, because the scan saw only the side towards the square. The scan's own copy of them is hidden from 5 m above the street (`src/twin.ts`).
+- The ground around the square follows the Land Survey's 2 m elevation model (`geodata/terrain.json`, made by `tools/terrain.mjs`). On the square it agrees with the scan within a few centimetres, after one constant shift of the height. The model has no bridges, so `src/bridges.ts` draws them as flat decks from bank to bank, with the outlines from OpenStreetMap. Their thickness is a guess, and arches are missing. Two bridges have railings. The temporary one by the dam is whole in the raw scan, so `tools/bridge.mjs` cuts it out into `bridge.spz`. On the big bridge (Hämeensilta) the raw scan is too thin towards the far side, so a plain stone model stands on the line and at the height of the scanned railings. Three bridges opened in summer 2026, after the city's photo was taken, so they get a plain surface instead of the photo's water. One is that temporary bridge, there until 2028 according to OpenStreetMap. Only making the file again needs `NLS_API_KEY` in `.env.local`.
+- The bus stop across the tram line is a model (`src/busstation.ts`), because the scan holds only its first roof. Number, size and place of the roofs are from the city's photo, the heights from the scan. The scan's blurred half of a bus is hidden, and three whole model buses stand there. The platforms, the buses and the colours are estimates. In the city's photo the roofs are painted over with the paving beside them (`clearRoofs`), only in the browser; the saved photo stays as it is.
+- The ground lies 1.5 m lower under the scan to stay hidden, and comes up to street level where the scan ends. `ground.json` marks those cells in `seen`. A file made before that has no `seen`, and then the ground rises only at the edge of the box, which leaves a dip by the bus stop: run `node tools/ground.mjs` again.
 - The street map is a MapLibre picture drawn once and laid on the ground, so the camera can still go down to street level. It needs internet access; without it the ground stays plain.
 - Spark builds its level-of-detail data in the browser on every load. Building it beforehand would need Rust.
 
@@ -91,11 +95,12 @@ The crop box looks odd on purpose: splat-transform turns the scan by 180°, so x
 
 ## Photos on the ground
 
-- "Ground" in the View panel swaps the street map for an aerial photo from Mapbox or Google. It loads the first time it is picked, and switching back and forth loads nothing again. It also fills the holes in the scan. Untick "Scan" to see the photo of the square itself.
+- The page opens with the City of Tampere's aerial photo. "Ground" in the View panel swaps it for the street map, or a photo from Mapbox or Google. Each loads the first time it is picked, and switching back and forth loads nothing again. It also fills the holes in the scan. Untick "Scan" to see the photo of the square itself.
 - The keys are in `frontend/.env.local`, which Git ignores (see `SETUP.md`). The dev server adds them to the requests (`vite.config.ts` and `tools/google.ts`), so they never reach the browser.
 - Google: the first load is about 140 calls. Tiles then stay in the browser for a day, as Google's headers allow, so a reload costs none. Nothing is asked from Google when the page loads.
 - `.google-calls.json` (gitignored) counts the calls. Above 1000 a day the dev server refuses more.
 - Google's rules: tiles may not be saved (https://developers.google.com/maps/documentation/tile/policies). With a billing address in the EEA, satellite tiles are not available at all (https://developers.google.com/maps/comms/eea/map-tiles).
+- City of Tampere: layer `georaster:tampere_2025_3878` of the open map service at https://georaster.tampere.fi/geoserver/ows, 0.125 m a pixel, no key. The name says 2025, but its description says May 2022. No licence is stated for it; the city's older photos are CC BY 4.0. `tools/city.ts` saves each piece in `data/derived/city-photo/` (about 8 MB) the first time and uses that copy from then on, so a reload asks the city nothing. To get the newest photo, delete that folder, or start the dev server with `$env:CITY_PHOTO = 'online'`: then the service comes first, and the copy is used only when it fails or takes over 10 seconds. With neither, the street map stays.
 - Mapbox: without a credit card it refuses its tiles (error 429), so the viewer asks for two single pictures instead, of which 5000 a month are free (https://docs.mapbox.com/accounts/guides/signup/). It is sharp on the square but shows roadworks on Hämeenkatu. Where it matches clearly, it lies 0.5 to 1.5 m east of the scan. Its terms want the Mapbox logo on the page, which is still missing.
 - The photos were not taken during the market, so they say nothing about where the huts stand.
 

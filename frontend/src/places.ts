@@ -1,10 +1,11 @@
 // Warm Places and other businesses on the map, and the trail of a Guided Route from Pole to Pole to the door.
 import * as THREE from 'three';
 import type { LiveState, SavedPlace, WarmPlaceFeature } from './api';
-import { fromEN, fromLonLat, groundZ, type XY } from './geo';
+import { fromEN, fromLonLat, type XY } from './geo';
 import { openingNow, type Period } from './hours';
 import type { Lights } from './lights';
 import type { Twin } from './twin';
+import { landZ } from './terrain';
 
 const AMBER = new THREE.Color(0xffb454);
 const GAP_M = 3.5; // between the chevrons of the trail
@@ -33,7 +34,7 @@ export class Places {
       label.append(info);
       labels.append(label);
       const hours = (typeof from?.hours === 'string' ? from.hours : from?.periods) ?? ownHours;
-      return { name, kind: (from?.kind ?? kind).replaceAll('_', ' ').toLowerCase(), hours, shut: !!from?.status?.startsWith('CLOSED'), at, z: groundZ(...at), label, info };
+      return { name, kind: (from?.kind ?? kind).replaceAll('_', ' ').toLowerCase(), hours, shut: !!from?.status?.startsWith('CLOSED'), at, z: landZ(...at), label, info };
     };
     this.places = features.map(({ properties: p }) =>
       place('place-label', p.name, p.kind, fromEN(p.e, p.n), saved.find((s) => s.in_our_warm_places?.source === p.source), p.opening_hours),
@@ -112,7 +113,7 @@ export class Places {
         for (let s = 7; s < d - 2 && this.steps.length < MAX_CHEVRONS; s += GAP_M) {
           const x = a[0] + ((b[0] - a[0]) * s) / d;
           const y = a[1] + ((b[1] - a[1]) * s) / d;
-          m.position.set(x, y, groundZ(x, y) + 0.3);
+          m.position.set(x, y, landZ(x, y) + 0.3);
           m.rotation.z = Math.atan2(b[1] - a[1], b[0] - a[0]);
           m.updateMatrix();
           this.trail.setMatrixAt(this.steps.length, m.matrix);

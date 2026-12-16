@@ -39,7 +39,7 @@ export function headingOf(from: XY, to: XY): number {
 /** Rotation about z that turns an object facing +y to a compass heading. */
 export const turnOf = (heading: number): number => (-(heading - NORTH) * Math.PI) / 180;
 
-type GroundGrid = { x0: number; y0: number; nx: number; ny: number; step: number; median: number; z: number[] };
+type GroundGrid = { x0: number; y0: number; nx: number; ny: number; step: number; median: number; z: number[]; seen?: string };
 let grid: GroundGrid | null = null;
 
 export async function loadGround(): Promise<void> {
@@ -47,6 +47,9 @@ export async function loadGround(): Promise<void> {
   if (!res.ok) throw new Error('ground.json is missing: run node tools/ground.mjs');
   grid = await res.json();
 }
+
+/** The scan's own ground on a 1 m grid. `seen` has a 0 where the scan has nothing and the height is filled in. */
+export const scanGround = (): GroundGrid | null => grid;
 
 /** Ground height at a spot; the square's median height outside the scan. */
 export function groundZ(x: number, y: number): number {
