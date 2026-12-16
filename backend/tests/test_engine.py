@@ -59,9 +59,9 @@ def test_lying_still_escalates_to_check_in_then_patrol_alert():
     eng = Engine(COLD)
     states = run(eng, 15 * 60, lambda s, t: event(t, "POLE_04", "a", 0, 0, "lying", 0.03), every=5)
     check_in, patrol = first_time(states, Stage.CHECK_IN), first_time(states, Stage.PATROL_ALERT)
-    assert check_in is not None and patrol is not None and check_in < patrol
-    assert 2 * 60 <= check_in * 5 <= 6 * 60  # minutes at about -25 °C wind chill
-    assert 4 * 60 <= patrol * 5 <= 10 * 60
+    assert check_in is not None and patrol is not None
+    # About -25 °C wind chill: Check-in after 1.5 min, and no response means Patrol Alert 90 s later
+    assert (check_in * 5, patrol * 5) == (90, 180)
     prompts = [p for st in states for p in st.voice_prompts]
     assert len(prompts) == 1 and prompts[0].pole_id == "POLE_04"
     last = states[-1]

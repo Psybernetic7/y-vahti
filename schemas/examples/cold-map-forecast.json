@@ -7,15 +7,16 @@
   "assumptions": {
     "confirmed": false,
     "patrol_response_min": 8,
-    "temp_offset_c": -0.4,
+    "temp_offset_c": -0.2,
     "wind_ratio": 1,
     "bands": [
-      { "lowest_wind_chill_c": 0, "patrol_alert_cap_min": 10, "target_to_reach_min": 20, "response_needed_min": 10 },
-      { "lowest_wind_chill_c": -10, "patrol_alert_cap_min": 8, "target_to_reach_min": 17, "response_needed_min": 9 },
-      { "lowest_wind_chill_c": -20, "patrol_alert_cap_min": 6, "target_to_reach_min": 14, "response_needed_min": 8 },
-      { "lowest_wind_chill_c": -28, "patrol_alert_cap_min": 5, "target_to_reach_min": 12, "response_needed_min": 7 },
-      { "lowest_wind_chill_c": null, "patrol_alert_cap_min": 4, "target_to_reach_min": 10, "response_needed_min": 6 }
-    ]
+      { "lowest_wind_chill_c": 0, "check_in_min": 3, "patrol_alert_cap_min": 10, "target_to_reach_min": 20, "response_needed_min": 10 },
+      { "lowest_wind_chill_c": -10, "check_in_min": 2.5, "patrol_alert_cap_min": 8, "target_to_reach_min": 17, "response_needed_min": 9 },
+      { "lowest_wind_chill_c": -20, "check_in_min": 2, "patrol_alert_cap_min": 6, "target_to_reach_min": 14, "response_needed_min": 8 },
+      { "lowest_wind_chill_c": -28, "check_in_min": 1.5, "patrol_alert_cap_min": 5, "target_to_reach_min": 12, "response_needed_min": 7 },
+      { "lowest_wind_chill_c": null, "check_in_min": 1, "patrol_alert_cap_min": 4, "target_to_reach_min": 10, "response_needed_min": 6 }
+    ],
+    "live_alarm_slides": true
   },
   "first_flagged_at": "2026-12-16T19:00:00Z",
   "hours": [

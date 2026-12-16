@@ -53,12 +53,20 @@ def test_lost_wanderer_is_one_track_across_several_poles():
     assert incident.concern == Concern.WANDERING and incident.stage != Stage.NORMAL
 
 
-def test_tram_stop_sitter_needs_a_check_in_but_no_patrol():
-    _, states, poles_seen = play(ScenarioName.TRAM_STOP_SITTER, 30, tick_s=5)
+def test_tram_stop_sitter_answers_the_check_in_nods_off_again_and_the_patrol_is_sent_at_the_sitting_cap():
+    _, states, poles_seen = play(ScenarioName.TRAM_STOP_SITTER, 30, tick_s=5, keep_every_s=5)
     assert poles_seen
-    assert states[5].active_incidents[0].stage == Stage.CHECK_IN
-    assert all(i.stage == Stage.CHECK_IN for st in states[5:] for i in st.active_incidents)
-    assert all(st.active_incidents for st in states[5:])
+    at = {5 * (k + 1): st for k, st in enumerate(states)}  # simulated seconds -> LiveState
+    stage = {s: st.active_incidents[0].stage if st.active_incidents else Stage.NORMAL for s, st in at.items()}
+    spoken = [s for s, st in at.items() if st.voice_prompts]
+    # About -20.3 °C: 1.7 min to the Check-in and 5.4 min to the cap when lying, three times that sitting
+    check_in = min(s for s, st in stage.items() if st is Stage.CHECK_IN)
+    patrol = min(s for s, st in stage.items() if st is Stage.PATROL_ALERT)
+    assert (check_in, patrol) == (320, 985)
+    # The stir at 6:00 answers it at 6:10; 9 min later they are asked again, then the cap
+    assert spoken == [320, 910]
+    assert all(stage[s] is Stage.CHECK_IN for s in at if check_in <= s < patrol)
+    assert all(stage[s] is Stage.PATROL_ALERT for s in at if s >= patrol)
 
 
 def test_passer_by_never_raises_an_incident():
@@ -67,8 +75,8 @@ def test_passer_by_never_raises_an_incident():
     assert all(st.active_incidents == [] for st in states)
 
 
-def test_shelter_contrast_exposed_sitter_needs_a_check_in_first():
-    engine, states, poles_seen = play(ScenarioName.SHELTER_CONTRAST, 6, tick_s=1, keep_every_s=1)
+def test_shelter_contrast_exposed_sitter_needs_a_check_in_and_patrol_alert_first():
+    engine, states, poles_seen = play(ScenarioName.SHELTER_CONTRAST, 9, tick_s=1, keep_every_s=1)
     assert poles_seen == {"POLE_11", "POLE_21"}  # the exposed sitter's Pole and the sheltered one's
     check_in_at: dict[str, int] = {}  # track_id -> simulated seconds
     incidents: dict[str, list] = {}
@@ -86,8 +94,19 @@ def test_shelter_contrast_exposed_sitter_needs_a_check_in_first():
     # The exposed sitter is the northern one, on open ground by POLE_11
     exposed, sheltered = sorted(check_in_at, key=lambda tid: -incidents[tid][0].lat)
     assert incidents[exposed][0].nearest_pole_id == "POLE_11"
-    assert incidents[exposed][0].local_wind_chill_c < incidents[sheltered][0].local_wind_chill_c
-    assert check_in_at[sheltered] - check_in_at[exposed] >= 30
+    assert incidents[exposed][0].local_wind_chill_c == -25.1 and incidents[sheltered][0].local_wind_chill_c == -20.4
+    # The times slide with the wind chill, so 4.7 °C of shelter brings the Check-in 45 s later
+    assert (check_in_at[exposed], check_in_at[sheltered]) == (267, 312)
+    patrol_at = {
+        tid: next(
+            k
+            for k, st in enumerate(states, start=1)
+            for i in st.active_incidents
+            if i.track_id == tid and i.stage == Stage.PATROL_ALERT
+        )
+        for tid in (exposed, sheltered)
+    }
+    assert (patrol_at[exposed], patrol_at[sheltered]) == (447, 492)
 
 
 def test_demo_endpoints():

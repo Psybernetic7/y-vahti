@@ -31,7 +31,7 @@ The wind chill at each spot on the square right now, worked out from the Ambient
 _Avoid_: Heatmap, microclimate map, wind-chill map
 
 **Freeze-Risk Score**:
-A 0–100 measure of how much cold danger a Track is in, built up from local wind chill while the Track is Immobile, or Wandering without getting closer to a Warm Place.
+A 0–100 measure of how much cold danger a Track is in. While the Track is Wandering without getting closer to a Warm Place, it builds up from local wind chill. While the Track is on its Alarm Timeline, it shows how far along it is: 40 at the Check-in, 75 when the Patrol Alert is due, 100 once it is raised.
 _Avoid_: Risk score, danger level, hypothermia score
 
 **Concern**:
@@ -39,25 +39,37 @@ What kind of trouble a Track appears to be in: Immobile or Wandering. A Track's 
 _Avoid_: Behaviour, condition, type
 
 **Immobile**:
-A Concern: the Track is lying or sitting and barely moving its body. Someone who is cold but alright keeps shifting to stay warm, so stillness is the warning sign, whatever the posture.
+A Concern: the Track is lying or sitting and barely moving its body. Someone who is cold but alright keeps shifting to stay warm, so stillness is the warning sign. Posture sets the pace: lying is treated three times as urgently as sitting.
 _Avoid_: Collapsed, fallen, motionless
 
 **Wandering**:
 A Concern: the Track is moving erratically without making progress anywhere, as someone lost or disoriented would. Its Freeze-Risk keeps building as it crosses from one Pole's view to the next.
 _Avoid_: Lost, staggering, roaming
 
+**Alarm Timeline**:
+The timed path of a Track that lies down, or sits still: a Check-in after a set time, and a Patrol Alert at a hard cap whatever Responses it gives meanwhile. Both times depend on the wind chill at its spot, through the Alarm Bands, and only ever get shorter during one Alarm Timeline. Sitting takes three times as long as lying; once a Track has lain down, the lying times hold until it gets up. Lying down starts it whatever the movement: someone convulsing on the ground is not alright. It ends when the Track gets up or leaves, or, sitting, after 2 min of continuous clear movement. The times are a time-to-discovery budget, not a measure of how fast someone cools.
+_Avoid_: Timer, countdown, still spell, episode
+
+**Alarm Band**:
+One of five wind chill ranges (0 °C or milder; 0 to −10; −10 to −20; −20 to −28; colder than −28 °C), each with a Check-in time and hard cap for lying still and a target time to reach the person. The Cold Map forecast shows whole bands; the live alarm takes each band's times at its middle and slides between them, so every degree of shelter counts.
+_Avoid_: Level, tier, zone
+
 ## Responding
 
 **Stage**:
-How serious a Track's situation is: Normal, Check-in or Patrol Alert. A Track's Stage follows its Freeze-Risk Score, whatever its Concern; what the system does at a Stage depends on the Concern.
+How serious a Track's situation is: Normal, Check-in or Patrol Alert. A Wandering Track's Stage follows its Freeze-Risk Score; a Track on its Alarm Timeline follows that. What the system does at a Stage depends on the Concern.
 _Avoid_: Level, state, status, phase
 
 **Check-in**:
-The Stage at which the system brightens the Pole over the Track and asks through a speaker whether they are okay.
+The Stage at which the system brightens the Pole over the Track and asks through a speaker whether they are okay. On an Alarm Timeline, a Response must follow within 90 s (lying) or 3 min (sitting), or the Patrol Alert comes; someone who responds but stays down is asked again 3 min (lying) or 9 min (sitting) later.
 _Avoid_: Yellow, warning, stage 1
 
+**Response**:
+What shows that a Track at Check-in is conscious: a change of posture, or clear movement for 10 s. It answers the Check-in but never stops the Alarm Timeline's hard cap.
+_Avoid_: Reaction, answer, acknowledgement
+
 **Patrol Alert**:
-The Stage at which the Operator is asked to send a Patrol to the Track's exact spot.
+The Stage at which the Operator is asked to send a Patrol to the Track's exact spot. On an Alarm Timeline it comes at the latest after 10 min lying or 30 min sitting, sooner the colder the spot.
 _Avoid_: Red, alarm, emergency, stage 2
 
 **Incident**:

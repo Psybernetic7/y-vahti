@@ -86,7 +86,13 @@ class Incident(Contract):
     lat: Lat
     posture: Posture
     concern: Concern
-    freeze_risk_score: float = Field(ge=0, le=100)
+    freeze_risk_score: float = Field(
+        ge=0,
+        le=100,
+        description="Check-in at 40, Patrol Alert at 75. Wandering: risk built up from the local wind chill. Lying or "
+        "sitting still: how far along its timed alarm the Track is (0 to 40 until the Check-in, 40 to 75 until the "
+        "Patrol Alert is due, 100 once it is raised)",
+    )
     stage: Stage
     local_wind_chill_c: float | None = Field(default=None, description="Cold Map value at the Track")
     guided_route: GuidedRoute | None = None
@@ -273,11 +279,13 @@ class ColdMapGrid(Contract):
 
 
 class AlarmBand(Contract):
-    """One wind chill band of the alarm rule. Placeholders until security confirms real response times."""
+    """One wind chill band of the alarm rule, the same table the live alarm uses. Times are for someone lying
+    still; sitting still takes three times as long. Placeholders until security confirms real response times."""
 
     lowest_wind_chill_c: float | None = Field(
         description="The band holds wind chills from this value up to the next milder band's; null: no lower limit"
     )
+    check_in_min: float = Field(ge=0, description="Check-in this long after someone lies down still")
     patrol_alert_cap_min: float = Field(ge=0, description="Patrol Alert at the latest this long after someone is down")
     target_to_reach_min: float = Field(ge=0, description="Reach the person within this long")
     response_needed_min: float = Field(description="target_to_reach_min minus patrol_alert_cap_min")
@@ -294,6 +302,10 @@ class ForecastAssumptions(Contract):
     )
     wind_ratio: float = Field(ge=0, description="The forecast wind speed is multiplied by this; 1 for a scenario")
     bands: list[AlarmBand] = Field(description="Mildest band first")
+    live_alarm_slides: bool = Field(
+        description="True: the live alarm's Check-in and cap slide linearly with the wind chill between the bands' "
+        "middles rather than stepping at their edges; this forecast still reports whole bands"
+    )
 
 
 class ForecastHour(Contract):

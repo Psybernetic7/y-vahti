@@ -1,5 +1,8 @@
 """The Yövahti engine: Detections in, Stages and Pole commands out.
 
+A Track lying or sitting still runs on the timed alarm rule in alarm.py; a Wandering one builds its Freeze-Risk
+Score from the local wind chill, as before.
+
 It never reads the wall clock (ADR 0001): every call takes `now` from the caller,
 so live, sped-up demo and replay all run this same code.
 """
@@ -13,6 +16,7 @@ from datetime import datetime
 
 from pyproj import Transformer
 
+from yovahti.alarm import StillSpell
 from yovahti.coldmap import BUILDING_HEIGHT_M, CELL_M, ColdMap, Obstacle, stall_obstacle, wind_dir_moved
 from yovahti.contracts import (
     AmbientWeather,
@@ -67,11 +71,11 @@ class Params:
     wander_min_path_m: float = 15.0  # walked at least this far within the window...
     wander_max_straightness: float = 0.35  # ...but ended up no more than this fraction of it away
     path_step_m: float = 1.0  # movements smaller than this are sensor jitter
-    # Freeze-Risk Score, points per minute at cold_factor 1 (wind chill -20 °C)
-    immobile_rate: float = 10.0
+    # Freeze-Risk Score of a Wandering Track, points per minute at cold_factor 1 (wind chill -20 °C). Lying or
+    # sitting still is timed instead (alarm.py)
     wandering_rate: float = 3.0
     recovery_rate: float = 8.0
-    # Stage thresholds
+    # Stage thresholds of the Wandering score
     check_in_at: float = 40.0
     patrol_alert_at: float = 75.0
     hysteresis: float = 10.0  # drop a Stage only once the score is this far below its threshold
@@ -103,7 +107,9 @@ class Track:
     breathing_bpm: float | None
     last_seen: datetime
     path: deque[tuple[datetime, float, float]] = field(default_factory=deque)
-    score: float = 0.0
+    score: float = 0.0  # the Wandering score
+    score_stage: Stage = Stage.NORMAL  # the Stage the Wandering score has reached
+    spell: StillSpell | None = None  # while lying or sitting still, until the Track gets up
     stage: Stage = Stage.NORMAL
     concern: Concern | None = None  # current behaviour; None when neither Immobile nor Wandering
     last_concern: Concern | None = None  # kept while the score winds down
@@ -326,8 +332,9 @@ class Engine:
             return False
         if action.decision is OperatorDecision.CONFIRM:
             track.patrol_requested = True
-        else:  # the Operator judged it a false alarm: start building risk again from zero
+        else:  # the Operator judged it a false alarm: start building risk, and any still spell, again from zero
             track.score, track.stage, track.voiced, track.patrol_requested = 0.0, Stage.NORMAL, False, False
+            track.score_stage, track.spell = Stage.NORMAL, None
         return True
 
     # --- one tick --------------------------------------------------------------
@@ -349,21 +356,24 @@ class Engine:
             t.concern = self._concern(t)
             if t.concern is not None:
                 t.last_concern = t.concern
+            check_in = self._still_spell(t, now, wc)
             rate = {
-                Concern.IMMOBILE: p.immobile_rate * cold_factor(wc),
+                Concern.IMMOBILE: 0.0,  # timed by the still spell instead
                 Concern.WANDERING: p.wandering_rate * cold_factor(wc),
                 # Someone following the lights is still out in the cold: hold the score, or the route
                 # would end with the Incident before they reach the Warm Place.
                 None: 0.0 if t.route else -p.recovery_rate,
             }[t.concern]
             t.score = min(max(t.score + rate * dt_min, 0.0), 100.0)
-            t.stage = self._stage(t.score, t.stage)
+            t.score_stage = self._stage(t.score, t.score_stage)
+            spell_stage = t.spell.stage if t.spell else Stage.NORMAL
+            t.stage = max(t.score_stage, spell_stage, key=_STAGE_ORDER.index)
             t.route = self._guide(t, now)
 
             if t.stage is Stage.NORMAL:
                 t.voiced = t.patrol_requested = False
                 continue
-            if not t.voiced:
+            if check_in or not t.voiced:  # every Check-in of a still spell asks again
                 voice.append(VoicePrompt(pole_id=t.pole_id, message="Hei, oletko kunnossa? Are you okay?"))
                 t.voiced = True
             cmd = LightCommand(pole_id=t.pole_id, brightness=100, color="warm_amber", mode=LightMode.STEADY)
@@ -376,8 +386,8 @@ class Engine:
                     lon=t.lon,
                     lat=t.lat,
                     posture=t.posture,
-                    concern=t.last_concern or Concern.IMMOBILE,
-                    freeze_risk_score=round(t.score, 1),
+                    concern=Concern.IMMOBILE if t.spell else t.last_concern or Concern.IMMOBILE,
+                    freeze_risk_score=round(max(t.score, t.spell.score if t.spell else 0.0), 1),
                     stage=t.stage,
                     local_wind_chill_c=round(wc, 1),
                     guided_route=GuidedRoute(warm_place_name=t.route.place.name, pole_ids=list(t.route.pole_ids))
@@ -416,6 +426,22 @@ class Engine:
         )
 
     # --- helpers ---------------------------------------------------------------
+
+    @staticmethod
+    def _still_spell(t: Track, now: datetime, wind_chill: float) -> bool:
+        """Start, move on or end the Track's still spell; True when a Check-in is due now."""
+        if t.posture not in (Posture.LYING, Posture.SITTING):
+            t.spell = None  # up on their feet: the spell is over
+            return False
+        if t.spell is None:
+            # Lying starts the timer whatever the movement (a seizure is no all-clear); sitting only once still
+            if t.posture is not Posture.LYING and t.concern is not Concern.IMMOBILE:
+                return False
+            t.spell = StillSpell.begin(now, t.posture)
+        check_in, ended = t.spell.advance(now, t.posture, t.motion_level, wind_chill)
+        if ended:
+            t.spell = None
+        return check_in
 
     def _nearest(self, e: float, n: float, now: datetime, exclude: set[str]) -> Track | None:
         p = self.params

@@ -2,7 +2,7 @@
   "$defs": {
     "AlarmBand": {
       "additionalProperties": false,
-      "description": "One wind chill band of the alarm rule. Placeholders until security confirms real response times.",
+      "description": "One wind chill band of the alarm rule, the same table the live alarm uses. Times are for someone lying\nstill; sitting still takes three times as long. Placeholders until security confirms real response times.",
       "properties": {
         "lowest_wind_chill_c": {
           "anyOf": [
@@ -15,6 +15,12 @@
           ],
           "description": "The band holds wind chills from this value up to the next milder band's; null: no lower limit",
           "title": "Lowest Wind Chill C"
+        },
+        "check_in_min": {
+          "description": "Check-in this long after someone lies down still",
+          "minimum": 0,
+          "title": "Check In Min",
+          "type": "number"
         },
         "patrol_alert_cap_min": {
           "description": "Patrol Alert at the latest this long after someone is down",
@@ -36,6 +42,7 @@
       },
       "required": [
         "lowest_wind_chill_c",
+        "check_in_min",
         "patrol_alert_cap_min",
         "target_to_reach_min",
         "response_needed_min"
@@ -104,6 +111,11 @@
           },
           "title": "Bands",
           "type": "array"
+        },
+        "live_alarm_slides": {
+          "description": "True: the live alarm's Check-in and cap slide linearly with the wind chill between the bands' middles rather than stepping at their edges; this forecast still reports whole bands",
+          "title": "Live Alarm Slides",
+          "type": "boolean"
         }
       },
       "required": [
@@ -111,7 +123,8 @@
         "patrol_response_min",
         "temp_offset_c",
         "wind_ratio",
-        "bands"
+        "bands",
+        "live_alarm_slides"
       ],
       "title": "ForecastAssumptions",
       "type": "object"

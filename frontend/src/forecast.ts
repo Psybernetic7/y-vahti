@@ -169,6 +169,7 @@ export class Forecast {
     $('coming-assumed').replaceChildren(
       el('li', `Patrol response ${a.patrol_response_min} min${mark}`),
       el('li', `Response needed per band ${targets} min${mark}`),
+      ...(a.live_alarm_slides ? [el('li', 'Live alarm: times slide between bands; shown here by whole band')] : []),
       el('li', correction),
     );
     $('coming-fetched').textContent = f.scenario

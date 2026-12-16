@@ -18,6 +18,8 @@ from pathlib import Path
 import numpy as np
 from pyproj import Transformer
 
+from yovahti import alarm
+from yovahti.alarm import BANDS, band_of
 from yovahti.coldmap import CELL_M, ColdMap, Obstacle
 from yovahti.contracts import (
     AlarmBand,
@@ -36,19 +38,15 @@ SCENARIO_SOURCE = "Demo scenario: a scripted cold snap, not a real forecast"
 
 # --- Assumptions, not confirmed. The viewer shows them as such. ---------------------------------
 PATROL_RESPONSE_MIN = 8.0  # how fast a patrol can reach a spot; placeholder until security tells us
-# City centre stations minus Siilinkari, from one week of station data (9 to 16 Dec 2026); approved by Timo on
-# 2026-12-16. The forecast only: the live Cold Map and the live alarm still use Siilinkari as is.
-TEMP_OFFSET_C = -0.4
-WIND_RATIO = 1.0  # city centre wind / Siilinkari wind; not calibrated, the export had no wind
-# (lowest wind chill in the band, Patrol Alert cap, target to reach the person), minutes; mildest band first.
-# The targets tighten as it gets colder, so colder hours need a faster patrol.
-BANDS: list[tuple[float, float, float]] = [
-    (0.0, 10.0, 20.0),
-    (-10.0, 8.0, 17.0),
-    (-20.0, 6.0, 14.0),
-    (-28.0, 5.0, 12.0),
-    (-math.inf, 4.0, 10.0),
-]
+# Keskustori minus Siilinkari, from Sensorihubi 24 on the square, one week of data (9 to 16 Dec 2026): -0.20 °C on
+# the 5 fit days, -0.08 °C on the 2 test days. Approved by Timo on 2026-12-16. The forecast only: the live Cold Map
+# and the live alarm still use Siilinkari as is.
+TEMP_OFFSET_C = -0.2
+# Square wind / Siilinkari wind. Kept at 1: the street hubs' 0.17 (16 Dec 2026) mixes sensor height, street shelter
+# and distance, and the Cold Map adds its own shelter on top.
+WIND_RATIO = 1.0
+# The alarm bands (Check-in, Patrol Alert cap, target to reach the person) are alarm.BANDS, which the live alarm
+# reads too: the forecast asks how fast a patrol must be for the cap the live alarm will apply.
 
 SEAM_FADE_H = 6.0  # the gap to the latest observation fades to nothing over this many hours
 SEAM_MAX_AGE_H = 1.0  # an older observation is no seam
@@ -93,11 +91,6 @@ def load_zones(path: Path = ZONES_FILE) -> list[Zone]:
     return zones
 
 
-def band_of(wind_chill: float) -> int:
-    """The index into BANDS of the band this wind chill falls in."""
-    return next(i for i, (lowest, _, _) in enumerate(BANDS) if wind_chill >= lowest)
-
-
 def band_after(wind_chill: float, previous: int | None) -> int:
     """The band for this hour given the last hour's: colder at once, milder only HYSTERESIS_C past the edge."""
     band = band_of(wind_chill)
@@ -108,8 +101,7 @@ def band_after(wind_chill: float, previous: int | None) -> int:
 
 def response_needed_min(band: int) -> float:
     """How fast a patrol must reach a person in this band: the target to reach them minus the Patrol Alert cap."""
-    _, cap, target = BANDS[band]
-    return target - cap
+    return BANDS[band].target_to_reach_min - BANDS[band].cap_min
 
 
 def seam_c(steps: list[ForecastStep], observed: tuple[Weather, datetime] | None, now: datetime) -> float | None:
@@ -286,13 +278,15 @@ def forecast(
             wind_ratio=corrections(scenario)[1],
             bands=[
                 AlarmBand(
-                    lowest_wind_chill_c=None if math.isinf(lowest) else lowest,
-                    patrol_alert_cap_min=cap,
-                    target_to_reach_min=target,
-                    response_needed_min=target - cap,
+                    lowest_wind_chill_c=None if math.isinf(b.lowest_wind_chill_c) else b.lowest_wind_chill_c,
+                    check_in_min=b.check_in_min,
+                    patrol_alert_cap_min=b.cap_min,
+                    target_to_reach_min=b.target_to_reach_min,
+                    response_needed_min=b.target_to_reach_min - b.cap_min,
                 )
-                for lowest, cap, target in BANDS
+                for b in BANDS
             ],
+            live_alarm_slides=alarm.SLIDING_TIMES,
         ),
         first_flagged_at=first_flagged(square),
         hours=square,

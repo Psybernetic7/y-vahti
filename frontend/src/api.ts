@@ -54,9 +54,11 @@ export type ColdMapGrid = {
   weather: AmbientWeather;
 };
 
-/** One alarm band of the forecast, as in schemas/cold-map-forecast.schema.json. Placeholders while not confirmed. */
+/** One alarm band, as in schemas/cold-map-forecast.schema.json: the live alarm's table too, times for lying still
+ * (sitting: three times as long). Placeholders while not confirmed. */
 export type AlarmBand = {
   lowest_wind_chill_c: number | null; // null: no lower limit
+  check_in_min: number;
   patrol_alert_cap_min: number;
   target_to_reach_min: number;
   response_needed_min: number;
@@ -94,6 +96,7 @@ export type ColdMapForecast = {
     temp_offset_c: number;
     wind_ratio: number;
     bands: AlarmBand[]; // mildest first
+    live_alarm_slides: boolean; // the live alarm slides between band middles; this forecast reports whole bands
   };
   first_flagged_at: string | null;
   hours: ForecastHour[]; // hourly, from the hour nearest computed_at

@@ -80,6 +80,7 @@
           "$ref": "#/$defs/Concern"
         },
         "freeze_risk_score": {
+          "description": "Check-in at 40, Patrol Alert at 75. Wandering: risk built up from the local wind chill. Lying or sitting still: how far along its timed alarm the Track is (0 to 40 until the Check-in, 40 to 75 until the Patrol Alert is due, 100 once it is raised)",
           "maximum": 100,
           "minimum": 0,
           "title": "Freeze Risk Score",

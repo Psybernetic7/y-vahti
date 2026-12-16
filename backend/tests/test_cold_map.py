@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 from pyproj import Transformer
 
+from yovahti.alarm import band_of
 from yovahti.app import app
 from yovahti.coldmap import SCENERY_SHELTER, market_obstacles
 from yovahti.contracts import SensorEvent, Stall
@@ -67,10 +68,13 @@ def by_spot(state, engine, spots):
 
 
 def test_track_in_the_lee_of_a_stall_is_warmer_and_builds_risk_slower_than_an_exposed_one():
-    engine = make_engine(stall())
+    # Lying still is timed by the wind chill at the spot. At -13 °C the lee spot is in the -10 to -20 °C band and
+    # the open one in the next colder one, so this holds with the sliding times switched off too
+    engine = make_engine(stall(), weather=replace(SOUTH_WIND, temp_c=-13.0))
     spots = [(0, 5), (15, 5)]  # 5 m north of the stall (downwind), and 15 m east of that (open)
-    sheltered, exposed = by_spot(lie_still(engine, spots), engine, spots)
-    assert sheltered.local_wind_chill_c > exposed.local_wind_chill_c
+    sheltered, exposed = by_spot(lie_still(engine, spots, seconds=130), engine, spots)
+    assert sheltered.local_wind_chill_c is not None and exposed.local_wind_chill_c is not None
+    assert band_of(sheltered.local_wind_chill_c) == 2 and band_of(exposed.local_wind_chill_c) == 3
     assert sheltered.freeze_risk_score < exposed.freeze_risk_score
 
 

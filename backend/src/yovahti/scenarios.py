@@ -42,12 +42,12 @@ def lost_wanderer(t: float):
 
 
 def tram_stop_sitter(t: float):
-    # Waiting for the night tram on Hämeenkatu by the sauna. After a few seconds of shifting about they
-    # sit still and get cold enough for a Check-in (about 4 min). From then on they stir now and then,
-    # 80 s in every 150 s, which keeps them at Check-in: a Patrol Alert is the collapse scenario's job.
-    # They sit just behind the tram shelter, on the market side: it shelters them (the Cold Map gives
-    # about -20.5 °C wind chill), so risk builds slowly
-    still = t >= 6 and (t < 4 * 60 or (t - 4 * 60) % 150 < 70)
+    # Waiting for the night tram on Hämeenkatu by the sauna, and nodding off. After a few seconds of shifting
+    # about they sit still and get a Check-in after about 5 min (sitting times are three times lying's). At 6:00
+    # they stir for 30 s, which answers it, then go still again: the stir resets nothing, and the Patrol Alert
+    # comes at the sitting cap, about 16 min after they sat still. They sit just behind the tram shelter, on
+    # the market side (the Cold Map gives about -20.5 °C wind chill in the default demo weather)
+    still = t >= 6 and not 6 * 60 <= t < 6 * 60 + 30
     return (327595, 6822523, Posture.SITTING, 0.05 if still else 0.4, 11.0 if still else 15.0)
 
 
@@ -69,8 +69,8 @@ def _sitter(e: float, n: float) -> Script:
 # default fixed Ambient Weather (from 200°) with the market's stalls in place:
 # - open ground north of the stalls, 5 m from POLE_11: full Ambient wind, about -25.1 °C wind chill
 # - against the lee side of a stall, 7 m from POLE_21: about -20.4 °C
-# The exposed one reaches Check-in about 35 s sooner and Patrol Alert about 70 s sooner. Moving a stall or
-# turning the wind changes this.
+# The alarm times slide with the wind chill, so the exposed one gets the Check-in and the Patrol Alert about
+# 45 s sooner. Both are in one alarm band, so with alarm.SLIDING_TIMES off they would get them together.
 exposed_sitter = _sitter(327617.5, 6822665.5)
 sheltered_sitter = _sitter(327611.5, 6822561.5)
 
