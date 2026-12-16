@@ -15,7 +15,7 @@ from yovahti.weather import Weather
 
 T0 = datetime(2025, 12, 13, 1, 0, tzinfo=UTC)
 COLD = Weather(temp_c=-15.2, wind_ms=6.4, wind_dir_deg=200)
-# The Christmas market's stalls, which the viewer saves to the backend when it loads
+# The Christmas market's stalls, which the backend starts with when no layout has been saved
 MARKET_STALLS = [Stall(**s) for s in json.loads(MARKET_FILE.read_text(encoding="utf-8"))["stalls"]]
 
 
