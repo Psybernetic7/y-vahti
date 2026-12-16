@@ -20,7 +20,10 @@ from yovahti.contracts import (
     DemoSpeed,
     DemoWeather,
     IceBanner,
+    LiveState,
+    NoticeAssumptions,
     OperatorAction,
+    PatrolNotices,
     ScenarioName,
     SensorEvent,
     SiteLayout,
@@ -42,6 +45,8 @@ from yovahti.ice import (
     parse_road_station,
 )
 from yovahti.layout import LAYOUT_FILE, check_layout, load_layout, load_market_scenery, save_layout
+from yovahti.noticeboard import NoticeBoard, TrackFacts
+from yovahti.notices import PLAN_HOURS, Settings, plan, shift_start
 from yovahti.poles import POLES_FILE, load_poles
 from yovahti.routing import RoutePlanner, load_buildings
 from yovahti.scenarios import ScenarioSource
@@ -73,6 +78,9 @@ forecast_poller: asyncio.Task | None = None  # fetches the forecast hourly while
 last_warnings: Fetched[list[PedestrianWarning]] | None = None  # FMI's pedestrian warnings for Pirkanmaa
 last_road: Fetched[RoadReading] | None = None  # the Rautaharkko road weather station
 ice_pollers: list[asyncio.Task] = []  # read the ice sources while in live mode
+notice_settings = Settings()
+notices = NoticeBoard(notice_settings)  # the patrol notices' sent log, re-checked every tick
+notice_forecast: ColdMapForecast | None = None  # the forecast the last re-check rested on
 
 
 def fetch_fmi() -> str:
@@ -249,12 +257,32 @@ def follow_cold_snap(now: datetime) -> None:
         engine.set_weather(weather, engine.weather_mode, None)
 
 
+def recheck_notices(now: datetime, state: LiveState) -> None:
+    """Work the notice plan out again from the latest forecast and send what is due, then the live alerts."""
+    global notice_forecast
+    steps, fetched_at, scenario = _current_forecast()
+    forecast, source, planned = None, None, []
+    if steps:
+        forecast = engine.cold_map_forecast(steps, now, PLAN_HOURS, fetched_at, scenario)
+        ice = engine.ice_banner(now, last_warnings, last_road, steps, fetched_at, scenario)
+        shift = steps[0].time if scenario else shift_start(now, notice_settings)
+        source = f"scenario from {steps[0].time.isoformat()}" if scenario else "FMI"
+        planned = plan(forecast, ice, now, shift, notice_settings, scenario)
+    notice_forecast = forecast
+    notices.update(now, planned, source)
+    facts = {i.track_id: TrackFacts(*engine.track_facts(i.track_id)) for i in state.active_incidents}
+    notices.observe(now, state.active_incidents, facts)
+
+
 def tick() -> str:
     now = clock.now()
     follow_cold_snap(now)
     for t, event in scenarios.events_until(now):
         engine.ingest(event, t)
-    return engine.step(now).model_dump_json()
+    state = engine.step(now)
+    recheck_notices(now, state)
+    state.notices_version = notices.version
+    return state.model_dump_json()
 
 
 async def broadcast_forever() -> None:
@@ -315,6 +343,7 @@ async def demo_speed(req: DemoSpeed) -> dict[str, float]:
 async def demo_reset() -> dict[str, float]:
     scenarios.reset()
     engine.reset()
+    notices.reset()
     clock.set_speed(1.0)
     await apply_startup_weather()
     return {"speed": clock.speed}
@@ -415,6 +444,33 @@ async def get_ice() -> IceBanner:
     """The ice banner at its level (local, regional or none), from FMI's warnings, the road station and our rule."""
     steps, fetched_at, scenario = _current_forecast()
     return engine.ice_banner(clock.now(), last_warnings, last_road, steps, fetched_at, scenario)
+
+
+@app.get("/api/notices")
+async def get_notices() -> PatrolNotices:
+    """The patrol notices sent to the planner, newest first, and the next ones planned."""
+    now = notices.computed_at or clock.now()
+    f = notice_forecast
+    s = notice_settings
+    scenario = bool(f and f.scenario)
+    return PatrolNotices(
+        computed_at=now,
+        forecast_source=f.source if f else None,
+        scenario=scenario,
+        shift_start=(f.hours[0].time if scenario and f.hours else shift_start(now, s)) if f else None,
+        sent=list(reversed(notices.sent)),
+        planned=notices.planned(now),
+        assumptions=NoticeAssumptions(
+            confirmed=False,
+            shift_start_local=f"{s.shift_start_local:%H:%M}",
+            shift_hours=s.shift_hours,
+            shift_starts_at_scenario_start=scenario,
+            heads_up_lead_min=s.heads_up_lead.total_seconds() / 60,
+            market_closes_local=f"{s.market_closes_local:%H:%M}",
+            quiet_until_local=f"{s.quiet_until_local:%H:%M}",
+            patrol_response_min=f.assumptions.patrol_response_min if f else None,
+        ),
+    )
 
 
 @app.get("/api/layout")

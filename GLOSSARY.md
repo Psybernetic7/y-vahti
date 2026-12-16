@@ -84,6 +84,14 @@ _Avoid_: Sanctuary, haven, warm destination, shelter
 A sequence of Poles lit in turn to lead a Wandering Track to the nearest Warm Place. It has no time limit: it follows the Track, is re-planned whenever the Track strays, and ends only when the Track reaches the Warm Place or leaves the square.
 _Avoid_: Follow the lights, wayfinding, path, chase
 
+**Risk Window**:
+A run of hours in the Cold Map forecast in which a patrol would have to reach someone faster than the assumed patrol response time. It is square-wide, and it names the zones flagged within it. The notices name its causes: the wind chill, ice and the quiet hours after closing.
+_Avoid_: Danger period, alert window, flagged period
+
+**Patrol Notice**:
+A message to the planner in the viewer: a shift summary, a heads-up before a Risk Window, a "move now" when it begins, a stand-down when it leaves the forecast, or a live alert (Patrol Alert, Check-in). It is not a push message to a patrol.
+_Avoid_: Notification, push, alarm
+
 ## People
 
 **Operator**:

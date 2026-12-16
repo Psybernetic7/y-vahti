@@ -62,8 +62,22 @@ h1, h2, p, dl, dd { margin: 0; }
 #forecast-time { font-variant-numeric: tabular-nums; min-width: 82px; }
 
 /* The forecast's alarm bands, mildest first: the Cold Map's blues, darkening as the patrol must be faster */
-#top-middle { position: fixed; z-index: 1; top: 14px; left: 238px; width: 340px; display: grid; gap: 8px; }
+/* The column stops above the demo bar (--demo-top, set from its real height in main.ts) and scrolls, so the
+   panels never run under it in a small window */
+#top-middle { position: fixed; z-index: 1; top: 14px; left: 238px; width: 340px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; max-height: calc(var(--demo-top, 100vh) - 22px); overflow: hidden auto; overscroll-behavior: contain; }
 #top-middle .panel { position: static; box-sizing: border-box; }
+#notices { display: grid; gap: 6px; }
+#notices h2 { font-size: 16px; font-weight: 600; }
+#notices-next { font-size: 12px; }
+#notices-next .quiet, #notices-assumed { color: var(--muted); font-size: 12px; }
+#notices-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; max-height: 220px; overflow-y: auto; }
+#notices .notice { border-top: 1px solid var(--line); padding-top: 4px; font-size: 12px; }
+#notices .notice .head { color: var(--muted); font-variant-numeric: tabular-nums; }
+#notices .notice p { color: var(--text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; cursor: pointer; }
+#notices .notice.open p { display: block; }
+#notices .move_now .head, #notices .heads_up .head { color: var(--amber); font-weight: 600; }
+#notices .patrol_alert .head, #notices .patrol_alert p { color: var(--red); font-weight: 600; }
+#notices .check_in p, #notices .stand_down p, #notices .quiet { color: var(--muted); }
 #coming-up { display: grid; gap: 8px; }
 #ice { border-color: var(--amber); display: grid; gap: 2px; }
 #ice-line { color: var(--amber); font-weight: 600; }
@@ -140,6 +154,7 @@ input { accent-color: var(--ice); }
   #demo { left: 238px; right: 14px; transform: none; flex-wrap: wrap; }
   #scenarios { flex-wrap: wrap; }
   #incidents { width: 250px; }
+  #top-middle { width: auto; right: 278px; } /* stops short of the Incidents */
 }
 
 /* Narrow window: the side panels move up so the demo bar does not cover them */

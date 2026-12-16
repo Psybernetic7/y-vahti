@@ -51,6 +51,7 @@ from yovahti.forecast import (
     weather_at,
 )
 from yovahti.ice import Fetched, IceWatch, PedestrianWarning, RoadReading, refreeze_at
+from yovahti.notices import zone_at
 from yovahti.poles import Pole, nearest_pole
 from yovahti.routing import Building, Route, RoutePlanner
 from yovahti.warm_places import WarmPlace, is_open
@@ -283,6 +284,15 @@ class Engine:
                 temp_c=round(weather.temp_c, 1), wind_ms=round(weather.wind_ms, 1), wind_dir_deg=weather.wind_dir_deg
             ),
         )
+
+    def track_facts(self, track_id: str) -> tuple[str | None, datetime | None]:
+        """A Track's zone name (None outside the zones, or if the Track is gone) and since when it has been lying
+        or sitting still (None if it isn't), for the patrol notices."""
+        t = self.tracks.get(track_id)
+        if t is None:
+            return None, None
+        zone = zone_at(self.zones, t.e, t.n)
+        return (zone.name if zone else None), (t.spell.started if t.spell else None)
 
     def _local_wind_chill(self, e: float, n: float) -> float:
         if self.cold_map is None:

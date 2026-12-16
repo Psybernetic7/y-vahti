@@ -334,6 +334,13 @@
       "description": "A scripted demo forecast is running in place of FMI's; ask for the forecast",
       "title": "Forecast Scenario",
       "type": "boolean"
+    },
+    "notices_version": {
+      "default": 0,
+      "description": "Changes whenever a patrol notice is sent or the planned ones change; ask GET /api/notices only when it moves. Starts again from 0 when the backend restarts",
+      "minimum": 0,
+      "title": "Notices Version",
+      "type": "integer"
     }
   },
   "required": [

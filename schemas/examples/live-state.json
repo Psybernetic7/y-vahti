@@ -47,5 +47,6 @@
   ],
   "voice_prompts": [
     { "pole_id": "POLE_04", "message": "Hei, oletko kunnossa? Are you okay?" }
-  ]
+  ],
+  "notices_version": 3
 }

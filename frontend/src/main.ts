@@ -4,6 +4,7 @@ import { ColdMap } from './coldmap';
 import { Editor } from './editor';
 import { Forecast } from './forecast';
 import { Ice } from './ice';
+import { Notices } from './notices';
 import { loadGround } from './geo';
 import { Hud } from './hud';
 import { Lights } from './lights';
@@ -21,6 +22,11 @@ const tracks = new Tracks(twin, document.getElementById('labels')!);
 const coldMap = new ColdMap(twin);
 const forecast = new Forecast(coldMap);
 const ice = new Ice();
+const notices = new Notices();
+// The top middle column stops above the demo bar, however many rows the bar wraps to
+const demoBar = document.getElementById('demo')!;
+new ResizeObserver(() => document.documentElement.style.setProperty('--demo-top', `${demoBar.getBoundingClientRect().top}px`)).observe(demoBar);
+window.addEventListener('resize', () => document.documentElement.style.setProperty('--demo-top', `${demoBar.getBoundingClientRect().top}px`));
 let forecastSource = ''; // the weather mode and scenario last seen, to ask for the ice banner again on a change
 let lights: Lights | null = null;
 let places: Places | null = null;
@@ -108,6 +114,7 @@ connectLive(
     places?.set(s);
     coldMap.set(s.cold_map_version);
     forecast.setMode(s.weather_mode, s.forecast_scenario ?? false);
+    notices.setVersion(s.notices_version ?? 0);
     ice.setNow(s.timestamp);
     const source = `${s.weather_mode} ${s.forecast_scenario ?? false}`;
     if (source !== forecastSource) {
@@ -118,6 +125,7 @@ connectLive(
   (ok) => {
     hud.connected(ok);
     if (!ok) return;
+    notices.reload(); // the first LiveState after a (re)connect asks for the notices
     hud.loadScenarios().catch(() => {});
     addSite().catch((e: Error) => hud.loading(e.message));
   },

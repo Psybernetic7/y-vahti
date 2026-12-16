@@ -38,6 +38,7 @@ export type LiveState = {
   light_commands: LightCommand[];
   voice_prompts: { pole_id: string; message: string }[];
   forecast_scenario?: boolean; // a scripted demo forecast runs in place of FMI's
+  notices_version?: number; // moves whenever the patrol notices change: ask GET /api/notices only then
 };
 
 export type AmbientWeather = { temp_c: number; wind_ms: number; wind_dir_deg: number };
@@ -121,6 +122,40 @@ export type IceBanner = {
   note: string;
 };
 
+/** The patrol notices for the planner, as in schemas/patrol-notices.schema.json. */
+export type NoticeKind = 'shift_summary' | 'heads_up' | 'move_now' | 'stand_down' | 'patrol_alert' | 'check_in';
+export type Notice = {
+  notice_id: number;
+  kind: NoticeKind;
+  sent_at: string; // engine clock
+  due_at: string | null; // when the plan had it due; null for live alerts
+  text: string; // plain words, Helsinki time
+  window_start: string | null;
+  window_end: string | null;
+  zone_ids: string[];
+  pole_id: string | null;
+  track_id: string | null;
+};
+export type PlannedNotice = { kind: NoticeKind; due_at: string; text: string; window_start: string | null; window_end: string | null; zone_ids: string[] };
+export type PatrolNotices = {
+  computed_at: string;
+  forecast_source: string | null;
+  scenario: boolean;
+  shift_start: string | null;
+  sent: Notice[]; // newest first, never rewritten
+  planned: PlannedNotice[]; // soonest first; re-checked against the latest forecast before each goes out
+  assumptions: {
+    confirmed: boolean;
+    shift_start_local: string;
+    shift_hours: number;
+    shift_starts_at_scenario_start: boolean;
+    heads_up_lead_min: number;
+    market_closes_local: string;
+    quiet_until_local: string;
+    patrol_response_min: number | null;
+  };
+};
+
 export type Stall = { stall_id: string; lon: number; lat: number; heading_deg: number; width_m: number; depth_m: number; height_m: number };
 export type SensorUnit = {
   unit_id: string;
@@ -181,6 +216,7 @@ export async function getColdMapForecast(hours: number): Promise<ColdMapForecast
   return res.json();
 }
 export const getIce = () => get<IceBanner>('/api/ice');
+export const getNotices = () => get<PatrolNotices>('/api/notices');
 export const startColdSnap = () => send('/api/demo/cold-snap');
 export const getLayout = () => get<SiteLayout>('/api/layout');
 export async function putLayout(layout: SiteLayout): Promise<SiteLayout> {

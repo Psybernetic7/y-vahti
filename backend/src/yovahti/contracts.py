@@ -146,6 +146,12 @@ class LiveState(Contract):
     forecast_scenario: bool = Field(
         default=False, description="A scripted demo forecast is running in place of FMI's; ask for the forecast"
     )
+    notices_version: int = Field(
+        default=0,
+        ge=0,
+        description="Changes whenever a patrol notice is sent or the planned ones change; ask GET /api/notices only "
+        "when it moves. Starts again from 0 when the backend restarts",
+    )
 
 
 # --- C. frontend -> backend: POST /api/operator/action -------------------------
@@ -400,6 +406,81 @@ class IceBanner(Contract):
     note: str
 
 
+# --- I. backend -> frontend: GET /api/notices ----------------------------------
+
+
+class NoticeKind(StrEnum):
+    SHIFT_SUMMARY = "shift_summary"  # at the start of the patrol shift: tonight's risk windows
+    HEADS_UP = "heads_up"  # the heads-up lead before a risk window begins
+    MOVE_NOW = "move_now"  # when a risk window begins: go to the zone flagged first or worst
+    STAND_DOWN = "stand_down"  # a risk window that had its heads-up is no longer in the forecast
+    PATROL_ALERT = "patrol_alert"  # a live Patrol Alert, whatever the forecast says
+    CHECK_IN = "check_in"  # a live Check-in: a quiet line, low emphasis
+
+
+class Notice(Contract):
+    """One notice for the planner, as it was sent. The sent log only grows: a notice is never changed afterwards."""
+
+    notice_id: int = Field(ge=1, description="Counts up from 1 in the order the notices were sent")
+    kind: NoticeKind
+    sent_at: AwareDatetime = Field(description="Engine clock time it went out")
+    due_at: AwareDatetime | None = Field(
+        description="When the plan had it due; null for live alerts. Sent on the first tick at or after it"
+    )
+    text: str = Field(description="In plain words, times in Helsinki time")
+    window_start: AwareDatetime | None = Field(
+        default=None, description="The risk window it is about: its first flagged hour"
+    )
+    window_end: AwareDatetime | None = Field(
+        default=None, description="The end of the risk window's last flagged hour, as forecast when it was sent"
+    )
+    zone_ids: list[str] = Field(default_factory=list, description="The zones it names, first or worst first")
+    pole_id: PoleId | None = Field(default=None, description="Live alerts: the Pole nearest the Track")
+    track_id: TrackId | None = Field(default=None, description="Live alerts: the Track")
+
+
+class PlannedNotice(Contract):
+    """A notice the current plan has coming. Worked out again from the latest forecast before it goes out."""
+
+    kind: NoticeKind
+    due_at: AwareDatetime
+    text: str = Field(description="What it would say if it went out now")
+    window_start: AwareDatetime | None = None
+    window_end: AwareDatetime | None = None
+    zone_ids: list[str] = Field(default_factory=list)
+
+
+class NoticeAssumptions(Contract):
+    """The settings the notices rest on. Show them as assumed while `confirmed` is false."""
+
+    confirmed: bool = Field(description="False while these are placeholders, not confirmed by the market's security")
+    shift_start_local: str = Field(examples=["22:00"], description="The patrol shift starts at this Helsinki time")
+    shift_hours: float = Field(gt=0, description="How long a shift runs: its summary covers this span")
+    shift_starts_at_scenario_start: bool = Field(
+        description="True while the demo cold snap runs: its start is taken as the shift start"
+    )
+    heads_up_lead_min: float = Field(gt=0, description="A heads-up goes out this long before a risk window")
+    market_closes_local: str = Field(
+        examples=["20:00"], description="After this Helsinki time the square counts as emptier"
+    )
+    quiet_until_local: str = Field(examples=["06:00"], description="...until this Helsinki time")
+    patrol_response_min: float | None = Field(description="From the forecast's assumptions; null without a forecast")
+
+
+class PatrolNotices(Contract):
+    """Message I: the notices sent to the planner, newest first, and the next ones planned."""
+
+    computed_at: AwareDatetime = Field(description="Engine clock time of the last re-check")
+    forecast_source: str | None = Field(description="The forecast the plan rests on; null without one")
+    scenario: bool = Field(description="True while the plan rests on the demo's scripted cold snap")
+    shift_start: AwareDatetime | None = Field(description="The current shift's start; null without a forecast")
+    sent: list[Notice] = Field(description="Newest first. Never rewritten; reset only by the demo's Reset")
+    planned: list[PlannedNotice] = Field(
+        description="Soonest first, at most three; each is re-checked against the latest forecast before it goes out"
+    )
+    assumptions: NoticeAssumptions
+
+
 CONTRACTS: dict[str, type[Contract]] = {
     "sensor-event": SensorEvent,
     "live-state": LiveState,
@@ -411,4 +492,5 @@ CONTRACTS: dict[str, type[Contract]] = {
     "cold-map": ColdMapGrid,
     "cold-map-forecast": ColdMapForecast,
     "ice-banner": IceBanner,
+    "patrol-notices": PatrolNotices,
 }

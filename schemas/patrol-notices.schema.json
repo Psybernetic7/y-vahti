@@ -1,0 +1,340 @@
+{
+  "$defs": {
+    "Notice": {
+      "additionalProperties": false,
+      "description": "One notice for the planner, as it was sent. The sent log only grows: a notice is never changed afterwards.",
+      "properties": {
+        "notice_id": {
+          "description": "Counts up from 1 in the order the notices were sent",
+          "minimum": 1,
+          "title": "Notice Id",
+          "type": "integer"
+        },
+        "kind": {
+          "$ref": "#/$defs/NoticeKind"
+        },
+        "sent_at": {
+          "description": "Engine clock time it went out",
+          "format": "date-time",
+          "title": "Sent At",
+          "type": "string"
+        },
+        "due_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the plan had it due; null for live alerts. Sent on the first tick at or after it",
+          "title": "Due At"
+        },
+        "text": {
+          "description": "In plain words, times in Helsinki time",
+          "title": "Text",
+          "type": "string"
+        },
+        "window_start": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The risk window it is about: its first flagged hour",
+          "title": "Window Start"
+        },
+        "window_end": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The end of the risk window's last flagged hour, as forecast when it was sent",
+          "title": "Window End"
+        },
+        "zone_ids": {
+          "description": "The zones it names, first or worst first",
+          "items": {
+            "type": "string"
+          },
+          "title": "Zone Ids",
+          "type": "array"
+        },
+        "pole_id": {
+          "anyOf": [
+            {
+              "examples": [
+                "POLE_04"
+              ],
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Live alerts: the Pole nearest the Track",
+          "title": "Pole Id"
+        },
+        "track_id": {
+          "anyOf": [
+            {
+              "examples": [
+                "trk_7f3a"
+              ],
+              "minLength": 1,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Live alerts: the Track",
+          "title": "Track Id"
+        }
+      },
+      "required": [
+        "notice_id",
+        "kind",
+        "sent_at",
+        "due_at",
+        "text"
+      ],
+      "title": "Notice",
+      "type": "object"
+    },
+    "NoticeAssumptions": {
+      "additionalProperties": false,
+      "description": "The settings the notices rest on. Show them as assumed while `confirmed` is false.",
+      "properties": {
+        "confirmed": {
+          "description": "False while these are placeholders, not confirmed by the market's security",
+          "title": "Confirmed",
+          "type": "boolean"
+        },
+        "shift_start_local": {
+          "description": "The patrol shift starts at this Helsinki time",
+          "examples": [
+            "22:00"
+          ],
+          "title": "Shift Start Local",
+          "type": "string"
+        },
+        "shift_hours": {
+          "description": "How long a shift runs: its summary covers this span",
+          "exclusiveMinimum": 0,
+          "title": "Shift Hours",
+          "type": "number"
+        },
+        "shift_starts_at_scenario_start": {
+          "description": "True while the demo cold snap runs: its start is taken as the shift start",
+          "title": "Shift Starts At Scenario Start",
+          "type": "boolean"
+        },
+        "heads_up_lead_min": {
+          "description": "A heads-up goes out this long before a risk window",
+          "exclusiveMinimum": 0,
+          "title": "Heads Up Lead Min",
+          "type": "number"
+        },
+        "market_closes_local": {
+          "description": "After this Helsinki time the square counts as emptier",
+          "examples": [
+            "20:00"
+          ],
+          "title": "Market Closes Local",
+          "type": "string"
+        },
+        "quiet_until_local": {
+          "description": "...until this Helsinki time",
+          "examples": [
+            "06:00"
+          ],
+          "title": "Quiet Until Local",
+          "type": "string"
+        },
+        "patrol_response_min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "From the forecast's assumptions; null without a forecast",
+          "title": "Patrol Response Min"
+        }
+      },
+      "required": [
+        "confirmed",
+        "shift_start_local",
+        "shift_hours",
+        "shift_starts_at_scenario_start",
+        "heads_up_lead_min",
+        "market_closes_local",
+        "quiet_until_local",
+        "patrol_response_min"
+      ],
+      "title": "NoticeAssumptions",
+      "type": "object"
+    },
+    "NoticeKind": {
+      "enum": [
+        "shift_summary",
+        "heads_up",
+        "move_now",
+        "stand_down",
+        "patrol_alert",
+        "check_in"
+      ],
+      "title": "NoticeKind",
+      "type": "string"
+    },
+    "PlannedNotice": {
+      "additionalProperties": false,
+      "description": "A notice the current plan has coming. Worked out again from the latest forecast before it goes out.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/NoticeKind"
+        },
+        "due_at": {
+          "format": "date-time",
+          "title": "Due At",
+          "type": "string"
+        },
+        "text": {
+          "description": "What it would say if it went out now",
+          "title": "Text",
+          "type": "string"
+        },
+        "window_start": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Window Start"
+        },
+        "window_end": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Window End"
+        },
+        "zone_ids": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Zone Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "kind",
+        "due_at",
+        "text"
+      ],
+      "title": "PlannedNotice",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Message I: the notices sent to the planner, newest first, and the next ones planned.",
+  "properties": {
+    "computed_at": {
+      "description": "Engine clock time of the last re-check",
+      "format": "date-time",
+      "title": "Computed At",
+      "type": "string"
+    },
+    "forecast_source": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The forecast the plan rests on; null without one",
+      "title": "Forecast Source"
+    },
+    "scenario": {
+      "description": "True while the plan rests on the demo's scripted cold snap",
+      "title": "Scenario",
+      "type": "boolean"
+    },
+    "shift_start": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The current shift's start; null without a forecast",
+      "title": "Shift Start"
+    },
+    "sent": {
+      "description": "Newest first. Never rewritten; reset only by the demo's Reset",
+      "items": {
+        "$ref": "#/$defs/Notice"
+      },
+      "title": "Sent",
+      "type": "array"
+    },
+    "planned": {
+      "description": "Soonest first, at most three; each is re-checked against the latest forecast before it goes out",
+      "items": {
+        "$ref": "#/$defs/PlannedNotice"
+      },
+      "title": "Planned",
+      "type": "array"
+    },
+    "assumptions": {
+      "$ref": "#/$defs/NoticeAssumptions"
+    }
+  },
+  "required": [
+    "computed_at",
+    "forecast_source",
+    "scenario",
+    "shift_start",
+    "sent",
+    "planned",
+    "assumptions"
+  ],
+  "title": "PatrolNotices",
+  "type": "object",
+  "$id": "https://github.com/Psybernetic7/y-vahti/schemas/patrol-notices.schema.json"
+}

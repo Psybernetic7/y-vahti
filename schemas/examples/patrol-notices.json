@@ -1,0 +1,52 @@
+{
+  "computed_at": "2026-12-16T21:00:00Z",
+  "forecast_source": "Demo scenario: a scripted cold snap, not a real forecast",
+  "scenario": true,
+  "shift_start": "2026-12-16T15:00:00Z",
+  "sent": [
+    {
+      "notice_id": 2,
+      "kind": "heads_up",
+      "sent_at": "2026-12-16T21:00:00Z",
+      "due_at": "2026-12-16T21:00:00Z",
+      "text": "Heads-up: a risk window starts at 01:00 (in 2 h), until past the end of the forecast. Why: wind chill down to −33 °C at the most exposed spot: a patrol must reach someone within 6 min, faster than the assumed 8 min; after the market closes (20:00, assumed): the square is emptier, so nobody else may notice. Zones first: Theatre side 01:00, Open square 02:00, East hut lanes 02:00 and 3 more.",
+      "window_start": "2026-12-16T23:00:00Z",
+      "window_end": "2026-12-17T13:00:00Z",
+      "zone_ids": ["zone_theatre", "zone_square", "zone_huts_east"],
+      "pole_id": null,
+      "track_id": null
+    },
+    {
+      "notice_id": 1,
+      "kind": "shift_summary",
+      "sent_at": "2026-12-16T15:00:00Z",
+      "due_at": "2026-12-16T15:00:00Z",
+      "text": "Shift summary (demo: the cold snap's start is taken as the shift start, 17:00–03:00). 1 risk window: 1) from 01:00 to past the end of the forecast: wind chill down to −33 °C at the most exposed spot: a patrol must reach someone within 6 min, faster than the assumed 8 min; after the market closes (20:00, assumed): the square is emptier, so nobody else may notice. Zones first: Theatre side 01:00, Open square 02:00, East hut lanes 02:00 and 3 more.",
+      "window_start": null,
+      "window_end": null,
+      "zone_ids": [],
+      "pole_id": null,
+      "track_id": null
+    }
+  ],
+  "planned": [
+    {
+      "kind": "move_now",
+      "due_at": "2026-12-16T23:00:00Z",
+      "text": "Move now: the risk window has begun (from 01:00 to past the end of the forecast); go to Theatre side (flagged first, typical wind chill −20 °C). Wind chill down to −33 °C: reach anyone down within 6 min.",
+      "window_start": "2026-12-16T23:00:00Z",
+      "window_end": "2026-12-17T13:00:00Z",
+      "zone_ids": ["zone_theatre"]
+    }
+  ],
+  "assumptions": {
+    "confirmed": false,
+    "shift_start_local": "22:00",
+    "shift_hours": 10.0,
+    "shift_starts_at_scenario_start": true,
+    "heads_up_lead_min": 120.0,
+    "market_closes_local": "20:00",
+    "quiet_until_local": "06:00",
+    "patrol_response_min": 8.0
+  }
+}
