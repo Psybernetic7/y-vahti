@@ -137,6 +137,9 @@ class LiveState(Contract):
     active_incidents: list[Incident]
     light_commands: list[LightCommand] = Field(description="Only Poles that differ from their normal state")
     voice_prompts: list[VoicePrompt] = Field(description="Play once each; empty most ticks")
+    forecast_scenario: bool = Field(
+        default=False, description="A scripted demo forecast is running in place of FMI's; ask for the forecast"
+    )
 
 
 # --- C. frontend -> backend: POST /api/operator/action -------------------------
@@ -325,6 +328,7 @@ class ColdMapForecast(Contract):
     """Message G: when the square turns dangerous in the coming hours, square-wide and per zone. An estimate."""
 
     source: str = Field(examples=["FMI edited point forecast, place=tampere, hourly"])
+    scenario: bool = Field(description="True for a scripted demo forecast: not a real forecast")
     fetched_at: AwareDatetime | None = Field(description="When the backend last fetched the forecast")
     computed_at: AwareDatetime = Field(description="The engine clock time the forecast was worked out for")
     seam_c: float | None = Field(
@@ -337,6 +341,33 @@ class ColdMapForecast(Contract):
     zones: list[ZoneForecast] = Field(description="Empty when there are no zones")
 
 
+# --- H. backend -> frontend: GET /api/ice ------------------------------------
+
+
+class IceSourceState(StrEnum):
+    ACTIVE = "active"  # this source gives a reason for the banner now
+    CLEAR = "clear"  # read in time, and gives no reason
+    UNKNOWN = "unknown"  # not read yet, or older than its limit: never read this as OK
+
+
+class IceSource(Contract):
+    name: str = Field(examples=["Road surface, Rautaharkko"])
+    state: IceSourceState
+    values: dict[str, float | str] = Field(description="The source's key values, for showing as they are")
+    fetched_at: AwareDatetime | None = Field(description="When the backend last read this source; null: never")
+
+
+class IceBanner(Contract):
+    """Message H: one square-wide line saying the paving may be icy. An estimate, not a measurement."""
+
+    active: bool
+    reasons: list[str] = Field(description="Why it is active, in plain words; empty when it is not")
+    since: AwareDatetime | None = Field(description="When the reasons began, where known")
+    until: AwareDatetime | None = Field(description="When it should clear, including the hold, where known")
+    sources: list[IceSource]
+    note: str
+
+
 CONTRACTS: dict[str, type[Contract]] = {
     "sensor-event": SensorEvent,
     "live-state": LiveState,
@@ -347,4 +378,5 @@ CONTRACTS: dict[str, type[Contract]] = {
     "site-layout": SiteLayout,
     "cold-map": ColdMapGrid,
     "cold-map-forecast": ColdMapForecast,
+    "ice-banner": IceBanner,
 }

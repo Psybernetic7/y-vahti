@@ -6,7 +6,7 @@ import json
 import logging
 import os
 import urllib.request
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import replace
 from datetime import UTC, datetime
 
@@ -19,6 +19,7 @@ from yovahti.contracts import (
     DemoScenario,
     DemoSpeed,
     DemoWeather,
+    IceBanner,
     OperatorAction,
     ScenarioName,
     SensorEvent,
@@ -28,6 +29,18 @@ from yovahti.contracts import (
 from yovahti.engine import Engine
 from yovahti.fmi import FMI_FORECAST_URL, FMI_URL, FORECAST_POLL_S, POLL_S, parse_fmi, parse_fmi_forecast
 from yovahti.forecast import DEFAULT_HOURS, MAX_HOURS, load_zones
+from yovahti.ice import (
+    CAP_FEED_URL,
+    CAP_POLL_S,
+    DIGITRAFFIC_USER,
+    ROAD_POLL_S,
+    ROAD_STATION_URL,
+    Fetched,
+    PedestrianWarning,
+    RoadReading,
+    parse_cap_feed,
+    parse_road_station,
+)
 from yovahti.layout import LAYOUT_FILE, check_layout, load_layout, load_market_scenery, save_layout
 from yovahti.poles import POLES_FILE, load_poles
 from yovahti.routing import RoutePlanner, load_buildings
@@ -57,6 +70,9 @@ poller: asyncio.Task | None = None  # polls FMI while in live mode; None in fixe
 last_forecast: list[ForecastStep] = []  # the last FMI forecast with any hours, kept through failures and mode changes
 last_forecast_fetched_at: datetime | None = None  # real time of the fetch that gave last_forecast
 forecast_poller: asyncio.Task | None = None  # fetches the forecast hourly while in live mode; None in fixed mode
+last_warnings: Fetched[list[PedestrianWarning]] | None = None  # FMI's pedestrian warnings for Pirkanmaa
+last_road: Fetched[RoadReading] | None = None  # the Rautaharkko road weather station
+ice_pollers: list[asyncio.Task] = []  # read the ice sources while in live mode
 
 
 def fetch_fmi() -> str:
@@ -101,7 +117,58 @@ async def poll_fmi_forecast() -> None:
     if not forecast:
         log.warning("FMI forecast reply had no valid hours, keeping the last forecast")
         return
-    last_forecast, last_forecast_fetched_at = forecast, datetime.now(UTC)
+    last_forecast, last_forecast_fetched_at = forecast, clock.now()
+
+
+def fetch_cap_feed() -> str:
+    """One blocking request for FMI's warnings feed (a few MB). Tests swap this out."""
+    with urllib.request.urlopen(CAP_FEED_URL, timeout=30) as reply:
+        return reply.read().decode("utf-8")
+
+
+def fetch_road_station() -> str:
+    """One blocking request for the Rautaharkko road weather station. Tests swap this out."""
+    request = urllib.request.Request(ROAD_STATION_URL, headers={"Digitraffic-User": DIGITRAFFIC_USER})
+    with urllib.request.urlopen(request, timeout=15) as reply:
+        return reply.read().decode("utf-8")
+
+
+async def poll_cap_feed() -> None:
+    """Read FMI's pedestrian warnings once. A failed request or an unreadable feed keeps the last reading."""
+    global last_warnings
+    try:
+        warnings = parse_cap_feed(await asyncio.to_thread(fetch_cap_feed))
+    except Exception as error:
+        log.warning("FMI warnings request failed, keeping the last reading: %s", error)
+        return
+    if warnings is None:
+        log.warning("FMI warnings feed was not readable, keeping the last reading")
+        return
+    last_warnings = Fetched(warnings, clock.now())
+
+
+async def poll_road_station() -> None:
+    """Read the road weather station once. A failed request or no surface temperature keeps the last reading."""
+    global last_road
+    try:
+        reading = parse_road_station(await asyncio.to_thread(fetch_road_station))
+    except Exception as error:
+        log.warning("Road weather request failed, keeping the last reading: %s", error)
+        return
+    if reading is None:
+        log.warning("Road weather reply had no surface temperature, keeping the last reading")
+        return
+    last_road = Fetched(reading, clock.now())
+
+
+async def poll_now_and_every(poll: Callable[[], Awaitable[None]], every_s: Callable[[], float]) -> None:
+    """Poll now, then every `every_s()` seconds; a failure is logged and polling goes on."""
+    while True:
+        try:
+            await poll()
+        except Exception:
+            log.exception("Poll failed; polling goes on")
+        await asyncio.sleep(every_s())
 
 
 async def poll_fmi_forever() -> None:
@@ -124,6 +191,9 @@ async def poll_fmi_forecast_forever() -> None:
 
 def stop_polling() -> None:
     global poller, forecast_poller
+    for task in ice_pollers:
+        task.cancel()
+    ice_pollers.clear()
     if poller is not None:
         poller.cancel()
         poller = None
@@ -147,6 +217,9 @@ async def go_live() -> None:
     global poller, forecast_poller
     poller = asyncio.create_task(poll_fmi_forever())
     forecast_poller = asyncio.create_task(poll_fmi_forecast_forever())
+    # The ice sources start in the background: the warnings feed is large and needn't hold up the switch
+    ice_pollers.append(asyncio.create_task(poll_now_and_every(poll_cap_feed, lambda: CAP_POLL_S)))
+    ice_pollers.append(asyncio.create_task(poll_now_and_every(poll_road_station, lambda: ROAD_POLL_S)))
 
 
 def go_fixed(weather: Weather) -> None:
@@ -237,6 +310,14 @@ async def demo_reset() -> dict[str, float]:
     return {"speed": clock.speed}
 
 
+@app.post("/api/demo/cold-snap", status_code=202)
+async def demo_cold_snap() -> dict[str, str]:
+    """Run the scripted cold snap from now in place of FMI's forecast, on the demo clock, until reset."""
+    now = clock.now()
+    engine.start_cold_snap(now)
+    return {"starts_at": now.isoformat()}
+
+
 @app.post("/api/demo/weather")
 async def demo_weather(req: DemoWeather) -> dict[str, float | str]:
     given = {k: v for k, v in req.model_dump(exclude_none=True).items() if k != "mode"}
@@ -270,11 +351,21 @@ async def get_warm_places() -> dict:
 NO_FORECAST = "No forecast: it comes from FMI in live weather mode, and none has been fetched yet"
 
 
+def _current_forecast() -> tuple[list[ForecastStep], datetime | None, bool]:
+    """The forecast hours, when they were fetched and whether they are the demo scenario; no hours if none."""
+    if engine.forecast_scenario is not None:
+        return engine.forecast_scenario, engine.forecast_scenario[0].time, True
+    if engine.weather_mode is WeatherMode.LIVE and last_forecast:
+        return last_forecast, last_forecast_fetched_at, False
+    return [], None, False
+
+
 def _forecast_steps() -> list[ForecastStep]:
-    """The forecast to answer with; 404 in fixed weather mode or before the first one arrives."""
-    if engine.weather_mode is not WeatherMode.LIVE or not last_forecast:
+    """The forecast to answer with; 404 without a scenario in fixed weather mode, or before the first one arrives."""
+    steps, _, _ = _current_forecast()
+    if not steps:
         raise HTTPException(404, NO_FORECAST)
-    return last_forecast
+    return steps
 
 
 @app.get("/api/cold-map")
@@ -299,7 +390,16 @@ async def get_cold_map(at: datetime | None = None) -> ColdMapGrid:
 @app.get("/api/cold-map/forecast")
 async def get_cold_map_forecast(hours: int = Query(DEFAULT_HOURS, ge=1, le=MAX_HOURS)) -> ColdMapForecast:
     """When the square turns dangerous in the coming hours, square-wide and per zone."""
-    return engine.cold_map_forecast(_forecast_steps(), clock.now(), hours, last_forecast_fetched_at)
+    steps = _forecast_steps()
+    _, fetched_at, scenario = _current_forecast()
+    return engine.cold_map_forecast(steps, clock.now(), hours, fetched_at, scenario)
+
+
+@app.get("/api/ice")
+async def get_ice() -> IceBanner:
+    """The square-wide ice banner, from FMI's warnings, the road station and our rule on the forecast."""
+    steps, fetched_at, scenario = _current_forecast()
+    return engine.ice_banner(clock.now(), last_warnings, last_road, steps, fetched_at, scenario)
 
 
 @app.get("/api/layout")

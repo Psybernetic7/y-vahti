@@ -286,6 +286,11 @@
       "title": "Source",
       "type": "string"
     },
+    "scenario": {
+      "description": "True for a scripted demo forecast: not a real forecast",
+      "title": "Scenario",
+      "type": "boolean"
+    },
     "fetched_at": {
       "anyOf": [
         {
@@ -352,6 +357,7 @@
   },
   "required": [
     "source",
+    "scenario",
     "fetched_at",
     "computed_at",
     "seam_c",

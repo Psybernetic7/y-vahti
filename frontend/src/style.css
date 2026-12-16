@@ -58,6 +58,36 @@ h1, h2, p, dl, dd { margin: 0; }
 #cold-key .ends { display: flex; justify-content: space-between; color: var(--muted); font-variant-numeric: tabular-nums; }
 #view #cold-key p { font-size: 12px; }
 #view a { color: inherit; }
+#forecast-box { display: grid; gap: 2px; margin-top: 4px; font-size: 14px; }
+#forecast-time { font-variant-numeric: tabular-nums; min-width: 82px; }
+
+/* The forecast's alarm bands, mildest first: the Cold Map's blues, darkening as the patrol must be faster */
+#top-middle { position: fixed; z-index: 1; top: 14px; left: 238px; width: 340px; display: grid; gap: 8px; }
+#top-middle .panel { position: static; box-sizing: border-box; }
+#coming-up { display: grid; gap: 8px; }
+#ice { border-color: var(--amber); display: grid; gap: 2px; }
+#ice-line { color: var(--amber); font-weight: 600; }
+#ice-sources { color: var(--muted); font-size: 12px; }
+.scenario { color: var(--amber) !important; font-weight: 600; }
+#coming-up h2 { font-size: 16px; font-weight: 600; }
+#coming-up p, #coming-up ul { color: var(--muted); font-size: 12px; }
+#coming-up ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
+#coming-timeline { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; margin: 0; padding: 0; list-style: none; }
+#coming-timeline .hour { position: relative; display: grid; justify-items: center; padding: 3px 0 4px; border-radius: 4px; border: 1px solid transparent; font-variant-numeric: tabular-nums; }
+#coming-timeline .at { font-size: 11px; color: var(--muted); }
+#coming-timeline b { font-size: 12px; font-weight: 600; }
+#coming-timeline [data-band='0'] { background: #22324c; }
+#coming-timeline [data-band='1'] { background: #1d4670; }
+#coming-timeline [data-band='2'] { background: #2a64ad; }
+#coming-timeline [data-band='3'] { background: #3d4fc8; }
+#coming-timeline [data-band='4'] { background: #5a35b8; }
+#coming-timeline .flagged { border-color: var(--red); }
+#coming-timeline .mark { position: absolute; top: -7px; right: -2px; background: var(--red); color: #2a0704; border-radius: 6px; font-size: 10px; font-weight: 700; padding: 0 4px; }
+#coming-up #coming-square { color: var(--text); font-size: 14px; }
+#coming-zones li { display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); padding-top: 2px; }
+#coming-zones .name { color: var(--text); }
+#coming-zones .flagged { color: var(--red); font-weight: 600; }
+#coming-up .estimate { color: var(--text); }
 
 #layout { right: 14px; bottom: 14px; width: 270px; box-sizing: border-box; display: grid; gap: 8px; }
 #layout p { color: var(--muted); }

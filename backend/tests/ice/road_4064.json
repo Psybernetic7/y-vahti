@@ -1,0 +1,131 @@
+{
+ "id": 4064,
+ "dataUpdatedTime": "2026-12-16T07:52:19Z",
+ "sensorValues": [
+  {
+   "id": 1,
+   "stationId": 4064,
+   "name": "ILMA",
+   "shortName": "Ilma ",
+   "measuredTime": "2026-12-16T07:51:12Z",
+   "unit": "°C",
+   "value": -0.1
+  },
+  {
+   "id": 3,
+   "stationId": 4064,
+   "name": "TIE_1",
+   "shortName": "Tie1",
+   "measuredTime": "2026-12-16T07:51:12Z",
+   "unit": "°C",
+   "value": -0.6
+  },
+  {
+   "id": 5,
+   "stationId": 4064,
+   "name": "TIE_2",
+   "shortName": "Tie2",
+   "measuredTime": "2026-12-16T07:51:12Z",
+   "unit": "°C",
+   "value": -0.4
+  },
+  {
+   "id": 27,
+   "stationId": 4064,
+   "name": "KELI_1",
+   "shortName": "Keli1",
+   "measuredTime": "2026-12-16T07:51:12Z",
+   "sensorValueDescriptionEn": "Probably moist and salty",
+   "sensorValueDescriptionFi": "Todennäköisesti kostea ja suolainen",
+   "unit": "***",
+   "value": 8.0
+  },
+  {
+   "id": 28,
+   "stationId": 4064,
+   "name": "KELI_2",
+   "shortName": "Keli2",
+   "measuredTime": "2026-12-16T07:51:12Z",
+   "sensorValueDescriptionEn": "Wet and salty",
+   "sensorValueDescriptionFi": "Märkä ja suolattu",
+   "unit": "***",
+   "value": 4.0
+  },
+  {
+   "id": 29,
+   "stationId": 4064,
+   "name": "VAROITUS_1",
+   "shortName": "Varo1",
+   "measuredTime": "2026-12-16T07:51:12Z",
+   "sensorValueDescriptionEn": "OK",
+   "sensorValueDescriptionFi": "OK",
+   "unit": "???",
+   "value": 0.0
+  },
+  {
+   "id": 30,
+   "stationId": 4064,
+   "name": "VAROITUS_2",
+   "shortName": "Varo2",
+   "measuredTime": "2026-12-16T07:51:12Z",
+   "sensorValueDescriptionEn": "OK",
+   "sensorValueDescriptionFi": "OK",
+   "unit": "???",
+   "value": 0.0
+  },
+  {
+   "id": 176,
+   "stationId": 4064,
+   "name": "KITKA1",
+   "shortName": "Kitka1",
+   "measuredTime": "2026-12-16T07:51:12Z",
+   "unit": "µ",
+   "value": 0.7
+  },
+  {
+   "id": 177,
+   "stationId": 4064,
+   "name": "VEDEN_MÄÄRÄ1",
+   "shortName": "VedMä1",
+   "measuredTime": "2026-12-16T07:51:12Z",
+   "unit": "mm",
+   "value": 0.33
+  },
+  {
+   "id": 179,
+   "stationId": 4064,
+   "name": "JÄÄN_MÄÄRÄ1",
+   "shortName": "JääMä1",
+   "measuredTime": "2026-12-16T07:51:12Z",
+   "unit": "mm",
+   "value": 0.0
+  },
+  {
+   "id": 186,
+   "stationId": 4064,
+   "name": "KITKA2",
+   "shortName": "Kitka2",
+   "measuredTime": "2026-12-16T07:51:12Z",
+   "unit": "µ",
+   "value": 0.75
+  },
+  {
+   "id": 187,
+   "stationId": 4064,
+   "name": "VEDEN_MÄÄRÄ2",
+   "shortName": "VedMä2",
+   "measuredTime": "2026-12-16T07:51:12Z",
+   "unit": "mm",
+   "value": 0.19
+  },
+  {
+   "id": 189,
+   "stationId": 4064,
+   "name": "JÄÄN_MÄÄRÄ2",
+   "shortName": "JääMä2",
+   "measuredTime": "2026-12-16T07:51:12Z",
+   "unit": "mm",
+   "value": 0.0
+  }
+ ]
+}

@@ -1,0 +1,25 @@
+{
+  "active": true,
+  "reasons": [
+    "FMI pedestrian warning for Pirkanmaa until Thu 21:00",
+    "Wet road surface at Rautaharkko at −0.6 °C"
+  ],
+  "since": "2026-12-16T10:00:00Z",
+  "until": null,
+  "sources": [
+    {
+      "name": "FMI pedestrian warning",
+      "state": "active",
+      "values": { "from": "Wed 12:00", "until": "Thu 21:00", "headline": "Yellow pedestrian weather warning: The southern and western parts of the country, Wed 12.00 - Thu 21.00" },
+      "fetched_at": "2026-12-16T10:30:00Z"
+    },
+    {
+      "name": "Road surface, Rautaharkko",
+      "state": "active",
+      "values": { "surface_c": -0.6, "measured_at": "2026-12-16T10:31:12+00:00", "water_mm": 0.33, "ice_mm": 0.0, "friction": 0.7, "surface": "Probably moist and salty, Wet and salty" },
+      "fetched_at": "2026-12-16T10:35:00Z"
+    },
+    { "name": "Our forecast rule", "state": "clear", "values": {}, "fetched_at": "2026-12-16T10:05:00Z" }
+  ],
+  "note": "Square-wide estimate: the square's own paving is not measured, and whether it is heated or gritted is unknown"
+}

@@ -27,7 +27,7 @@ The air temperature and wind measured at the reference weather station, before a
 _Avoid_: Weather, conditions, city weather
 
 **Cold Map**:
-The wind chill at each spot on the square right now, worked out from the Ambient Weather by accounting for how buildings and market stalls shelter a spot from the wind or leave it exposed.
+The wind chill at each spot on the square right now, worked out from the Ambient Weather by accounting for how buildings, market stalls, solid market scenery (huts, saunas, cabins, igloos, the ball, the present, the sleigh, green trees), printed fences and tram shelters (at 2.7 m) shelter a spot from the wind or leave it exposed; the carousel and the blue light tree shelter it only a little, and gates and picket fences let the wind through.
 _Avoid_: Heatmap, microclimate map, wind-chill map
 
 **Freeze-Risk Score**:

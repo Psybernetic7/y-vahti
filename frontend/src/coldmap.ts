@@ -1,7 +1,7 @@
 // The Cold Map laid on the ground: one texture pixel per cell, coldest deep blue, best sheltered pale and warm.
 // Edges are feathered and filtered so the sheet fades out along buildings instead of stepping cell by cell.
 import * as THREE from 'three';
-import { getColdMap, type ColdMapGrid } from './api';
+import { getColdMap, getColdMapAt, type ColdMapGrid } from './api';
 import { fromEN, groundZ } from './geo';
 import type { Twin } from './twin';
 
@@ -19,7 +19,12 @@ const SCALE: [number, number, number][] = [
   [150, 205, 235],
   [245, 225, 180],
 ];
+// With the forecast on, every hour uses this one wind chill range, so the slider compares like with like
+export const FIXED_RANGE: [number, number] = [-25, 5];
 const $ = (id: string) => document.getElementById(id)!;
+
+/** What the overlay shows: the live Cold Map (`at` null) or a forecast hour, on a stretched or fixed scale. */
+export type ColdMapView = { at: string | null; fixed: boolean; label: string };
 
 function colourAt(t: number): [number, number, number] {
   const f = Math.min(Math.max(t, 0), 1) * (SCALE.length - 1);
@@ -205,10 +210,12 @@ export class ColdMap {
     new THREE.BufferGeometry(),
     new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide }),
   );
-  private shown = -1; // version on screen
+  private shown = ''; // what is on screen, as from want()
   private latest = -1; // newest version a LiveState named
   private stale = true;
   private busy = false;
+  private view: ColdMapView = { at: null, fixed: false, label: '' };
+  private readonly forecastGrids = new Map<string, ColdMapGrid>(); // by forecast hour, for one fetched forecast
 
   constructor(twin: Twin) {
     this.mesh.visible = false;
@@ -230,28 +237,56 @@ export class ColdMap {
 
   /** Loads again at once, for when the stalls have moved. */
   reload(): void {
+    this.forecastGrids.clear();
     this.stale = true;
     void this.load();
   }
 
+  /** Show a forecast hour, or the live map again, from the forecast slider. */
+  setView(view: ColdMapView): void {
+    this.view = view;
+    void this.load();
+  }
+
+  /** A new forecast was fetched: the grids of the old one no longer hold. */
+  forgetForecastGrids(): void {
+    this.forecastGrids.clear();
+    if (this.view.at) this.stale = true;
+  }
+
+  private want(view: ColdMapView, version = this.latest): string {
+    return `${view.at ?? `v${version}`} ${view.fixed} ${view.label}`;
+  }
+
   private async load(): Promise<void> {
-    if (!this.mesh.visible || this.busy || (!this.stale && this.shown === this.latest)) return;
+    if (!this.mesh.visible || this.busy || (!this.stale && this.shown === this.want(this.view))) return;
     this.busy = true;
+    const view = this.view;
     try {
-      const grid = await getColdMap();
-      this.show(grid);
+      const grid = view.at ? await this.forecastGrid(view.at) : await getColdMap();
+      this.show(grid, view);
+      this.shown = this.want(view, grid.version);
       this.stale = false;
     } catch (e) {
       $('cold-key-note').textContent = `No Cold Map: ${(e as Error).message}`;
       this.stale = false;
-      this.shown = this.latest; // try again when it changes
+      this.shown = this.want(view); // try again when it changes
     } finally {
       this.busy = false;
     }
+    if (this.view !== view) void this.load(); // the slider moved while this one loaded
   }
 
-  private show(grid: ColdMapGrid): void {
-    const [lo, hi] = range(grid);
+  private async forecastGrid(at: string): Promise<ColdMapGrid> {
+    const kept = this.forecastGrids.get(at);
+    if (kept) return kept;
+    const grid = await getColdMapAt(at);
+    this.forecastGrids.set(at, grid);
+    return grid;
+  }
+
+  private show(grid: ColdMapGrid, view: ColdMapView): void {
+    const [lo, hi] = view.fixed ? FIXED_RANGE : range(grid);
     const material = this.mesh.material;
     material.map?.dispose();
     const ground = surface(grid);
@@ -259,10 +294,10 @@ export class ColdMap {
     material.needsUpdate = true;
     this.mesh.geometry.dispose();
     this.mesh.geometry = sheet(grid, ground);
-    this.shown = grid.version;
     $('cold-key-lo').textContent = celsius(lo);
     $('cold-key-hi').textContent = celsius(hi);
     const w = grid.weather;
-    $('cold-key-note').textContent = `From Ambient Weather ${celsius(w.temp_c)}, wind ${w.wind_ms.toFixed(1)} m/s from ${Math.round(w.wind_dir_deg)}°`;
+    const weather = `${celsius(w.temp_c)}, wind ${w.wind_ms.toFixed(1)} m/s from ${Math.round(w.wind_dir_deg)}°`;
+    $('cold-key-note').textContent = view.label ? `${view.label}: ${weather}` : `From Ambient Weather ${weather}`;
   }
 }

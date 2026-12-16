@@ -1,5 +1,6 @@
 {
   "source": "FMI edited point forecast, place=tampere, hourly",
+  "scenario": false,
   "fetched_at": "2026-12-16T18:05:12Z",
   "computed_at": "2026-12-16T18:20:00Z",
   "seam_c": -0.3,

@@ -1,0 +1,694 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xml:lang="en-GB">
+  <title>Finnish Meteorological Institute warnings</title>
+  <link rel="alternate" type="application/atom+xml" href="https://alerts.fmi.fi/cap/feed/atom_fi-FI.xml" hreflang="fi-FI" />
+  <link rel="alternate" type="application/atom+xml" href="https://alerts.fmi.fi/cap/feed/atom_sv-FI.xml" hreflang="sv-FI" />
+  <link rel="related" href="https://en.ilmatieteenlaitos.fi/warnings" hreflang="en-GB" />
+  <link rel="self" href="https://alerts.fmi.fi/cap/feed/atom_en-GB.xml" />
+  <author>
+    <name>Finnish Meteorological Institute</name>
+    <uri>https://en.ilmatieteenlaitos.fi/</uri>
+    <email>cap@fmi.fi</email>
+  </author>
+  <subtitle>Finnish Meteorological Institute open data (CAP) warnings in effect for the next 0-5 days</subtitle>
+  <id>https://alerts.fmi.fi/cap/feed/atom_en-GB.xml</id>
+  <rights>Copyright Finnish Meteorological Institute. Licensed under Creative Commons BY 4.0</rights>
+  <updated>2026-12-16T06:56:12Z</updated>
+  <dc:rights>Copyright Finnish Meteorological Institute. Licensed under Creative Commons BY 4.0</dc:rights>
+    <entry>
+    <title>Yellow pedestrian weather warning: The southern and western parts of the country, Wed 12.00 - Thu 21.00</title>
+    <link type="application/cap+xml" href="https://alerts.fmi.fi/cap/2026/12-16/06-56-12Z/2.49.0.1.246.0.0.2026.30178572.104942614305283211526535786128962808606.xml" />
+    <category term="MET" />
+    <author>
+      <name>Finnish Meteorological Institute</name>
+      <uri>https://en.ilmatieteenlaitos.fi/</uri>
+      <email>cap@fmi.fi</email>
+    </author>
+    <id>urn:oid:2.49.0.1.246.0.0.2026.30178572.104942614305283211526535786128962808606</id>
+    <updated>2026-12-16T06:56:12Z</updated>
+    <published>2026-12-16T06:56:12Z</published>
+    <content type="text/xml">
+      <alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+        <identifier>urn:oid:2.49.0.1.246.0.0.2026.30178572.104942614305283211526535786128962808606</identifier>
+        <sender>urn:oid:2.49.0.0.246.0</sender>
+        <sent>2026-12-16T08:56:12+02:00</sent>
+        <status>Actual</status>
+        <msgType>Update</msgType>
+        <scope>Public</scope>
+        <code>profile:cap:https://alerts.fmi.fi/cap/profile/v1.1.0</code>
+        <code>profile:cap:https://git.smhi.se/metcoop/metcoop-cap-profile/blob/version-1.0/metcoop-cap-profile.md</code>
+        <references>urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30025202.104942614305283211526535786128962808606,2026-12-14T14:20:02+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30015628.104942614305283211526535786128962808606,2026-12-14T11:40:28+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30036510.104942614305283211526535786128962808606,2026-12-14T17:28:30+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30091812.104942614305283211526535786128962808606,2026-12-15T08:50:12+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30101242.104942614305283211526535786128962808606,2026-12-15T11:27:22+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30078636.104942614305283211526535786128962808606,2026-12-15T05:10:36+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30042168.104942614305283211526535786128962808606,2026-12-14T19:02:48+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30045606.104942614305283211526535786128962808606,2026-12-14T20:00:06+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30078523.104942614305283211526535786128962808606,2026-12-15T05:08:43+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30164757.104942614305283211526535786128962808606,2026-12-16T05:05:57+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30123974.104942614305283211526535786128962808606,2026-12-15T17:46:14+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30060488.104942614305283211526535786128962808606,2026-12-15T00:08:08+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30101634.104942614305283211526535786128962808606,2026-12-15T11:33:54+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30132767.104942614305283211526535786128962808606,2026-12-15T20:12:47+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30113833.104942614305283211526535786128962808606,2026-12-15T14:57:13+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30146547.104942614305283211526535786128962808606,2026-12-16T00:02:27+02:00</references>
+        <info>
+          <language>fi-FI</language>
+          <category>Met</category>
+          <event>Jalankulkusää</event>
+          <urgency>Expected</urgency>
+          <severity>Moderate</severity>
+          <certainty>Possible</certainty>
+          <eventCode>
+            <valueName>profile:cap:https://alerts.fmi.fi/cap/profile/v1.1.0</valueName>
+            <value>pedestrianSafety</value>
+          </eventCode>
+          <onset>2026-12-16T12:00:00+02:00</onset>
+          <expires>2026-12-17T21:00:00+02:00</expires>
+          <senderName>Ilmatieteen laitos</senderName>
+          <headline>Keltainen jalankulkusää: Maan etelä- ja länsiosa, ke 12.00 - to 21.00</headline>
+          <description>Jalankulkusää: Jalkakäytävät ovat aluksi erittäin liukkaita, koska niillä olevan jään päällä on vettä.</description>
+          <web>https://www.ilmatieteenlaitos.fi/varoitukset</web>
+          <contact>https://www.ilmatieteenlaitos.fi/yhteystiedot</contact>
+          <parameter>
+            <valueName>eventCause</valueName>
+            <value>waterOnIce</value>
+          </parameter>
+          <parameter>
+            <valueName>color</valueName>
+            <value>yellow</value>
+          </parameter>
+          <parameter>
+            <valueName>probability</valueName>
+            <value>40</value>
+          </parameter>
+          <parameter>
+            <valueName>probabilityUom</valueName>
+            <value>%</value>
+          </parameter>
+          <parameter>
+            <valueName>typicalImpacts</valueName>
+            <value>Kevyen liikenteen väylät laaja-alaisesti erittäin liukkaita. Liukastumisriski huomattava.</value>
+          </parameter>
+          <area>
+            <areaDesc>Varsinais-Suomi</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-19</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Kanta-Häme</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-06</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Etelä-Pohjanmaa</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-03</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Kymenlaakso</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-09</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Päijät-Häme</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-16</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Pohjanmaa</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-12</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Satakunta</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-17</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Etelä-Karjala</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-02</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Keski-Suomi</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-08</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Pirkanmaa</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-11</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Keski-Pohjanmaa</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-07</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Uusimaa</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-18</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Ahvenanmaa</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-01</value>
+            </geocode>
+          </area>
+        </info>
+          <info>
+          <language>en-GB</language>
+          <category>Met</category>
+          <event>Pedestrian weather warning</event>
+          <urgency>Expected</urgency>
+          <severity>Moderate</severity>
+          <certainty>Possible</certainty>
+          <eventCode>
+            <valueName>profile:cap:https://alerts.fmi.fi/cap/profile/v1.1.0</valueName>
+            <value>pedestrianSafety</value>
+          </eventCode>
+          <onset>2026-12-16T12:00:00+02:00</onset>
+          <expires>2026-12-17T21:00:00+02:00</expires>
+          <senderName>Finnish Meteorological Institute</senderName>
+          <headline>Yellow pedestrian weather warning: The southern and western parts of the country, Wed 12.00 - Thu 21.00</headline>
+          <description>Pedestrian weather warning: Very slippery pavements are expected at first because of water on top of icy pavement surfaces.</description>
+          <web>https://en.ilmatieteenlaitos.fi/warnings</web>
+          <contact>https://en.ilmatieteenlaitos.fi/contact-information</contact>
+          <parameter>
+            <valueName>eventCause</valueName>
+            <value>waterOnIce</value>
+          </parameter>
+          <parameter>
+            <valueName>color</valueName>
+            <value>yellow</value>
+          </parameter>
+          <parameter>
+            <valueName>probability</valueName>
+            <value>40</value>
+          </parameter>
+          <parameter>
+            <valueName>probabilityUom</valueName>
+            <value>%</value>
+          </parameter>
+          <parameter>
+            <valueName>typicalImpacts</valueName>
+            <value>Pavements are very slippery. Significant risk for slipping accidents.</value>
+          </parameter>
+          <area>
+            <areaDesc>Varsinais-Suomi</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-19</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Kanta-Häme</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-06</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>South Ostrobothnia</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-03</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Kymenlaakso</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-09</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Päijät-Häme</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-16</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Ostrobothnia</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-12</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Satakunta</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-17</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>South Karelia</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-02</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Central Finland</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-08</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Pirkanmaa</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-11</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Central Ostrobothnia</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-07</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Uusimaa</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-18</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Åland</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-01</value>
+            </geocode>
+          </area>
+        </info>
+      </alert>
+    </content>
+    <summary type="text">Pedestrian weather warning: Very slippery pavements are expected at first because of water on top of icy pavement surfaces.</summary>
+  </entry>
+  <entry>
+    <title>Yellow traffic weather warning: Locally in the middle and northern parts of the country, Thu 0.00 - 9.00</title>
+    <link type="application/cap+xml" href="https://alerts.fmi.fi/cap/2026/12-16/06-56-12Z/2.49.0.1.246.0.0.2026.30178572.109321335776671389751865142169886439826.xml" />
+    <category term="MET" />
+    <author>
+      <name>Finnish Meteorological Institute</name>
+      <uri>https://en.ilmatieteenlaitos.fi/</uri>
+      <email>cap@fmi.fi</email>
+    </author>
+    <id>urn:oid:2.49.0.1.246.0.0.2026.30178572.109321335776671389751865142169886439826</id>
+    <updated>2026-12-16T06:56:12Z</updated>
+    <published>2026-12-16T06:56:12Z</published>
+    <content type="text/xml">
+      <alert xmlns="urn:oasis:names:tc:emergency:cap:1.2">
+        <identifier>urn:oid:2.49.0.1.246.0.0.2026.30178572.109321335776671389751865142169886439826</identifier>
+        <sender>urn:oid:2.49.0.0.246.0</sender>
+        <sent>2026-12-16T08:56:12+02:00</sent>
+        <status>Actual</status>
+        <msgType>Update</msgType>
+        <scope>Public</scope>
+        <code>profile:cap:https://alerts.fmi.fi/cap/profile/v1.1.0</code>
+        <code>profile:cap:https://git.smhi.se/metcoop/metcoop-cap-profile/blob/version-1.0/metcoop-cap-profile.md</code>
+        <references>urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30042168.109321335776671389751865142169886439826,2026-12-14T19:02:48+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30045606.109321335776671389751865142169886439826,2026-12-14T20:00:06+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30015628.109321335776671389751865142169886439826,2026-12-14T11:40:28+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30078523.109321335776671389751865142169886439826,2026-12-15T05:08:43+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30146547.109321335776671389751865142169886439826,2026-12-16T00:02:27+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.29973754.109321335776671389751865142169886439826,2026-12-14T00:02:34+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30101634.109321335776671389751865142169886439826,2026-12-15T11:33:54+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30060488.109321335776671389751865142169886439826,2026-12-15T00:08:08+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.29951002.109321335776671389751865142169886439826,2026-12-13T17:43:22+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.29959207.109321335776671389751865142169886439826,2026-12-13T20:00:07+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30132767.109321335776671389751865142169886439826,2026-12-15T20:12:47+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30164757.109321335776671389751865142169886439826,2026-12-16T05:05:57+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30005605.109321335776671389751865142169886439826,2026-12-14T08:53:25+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30091812.109321335776671389751865142169886439826,2026-12-15T08:50:12+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30036510.109321335776671389751865142169886439826,2026-12-14T17:28:30+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.29939514.109321335776671389751865142169886439826,2026-12-13T14:31:54+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30113833.109321335776671389751865142169886439826,2026-12-15T14:57:13+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.29917988.109321335776671389751865142169886439826,2026-12-13T08:33:08+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30078636.109321335776671389751865142169886439826,2026-12-15T05:10:36+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.29906136.109321335776671389751865142169886439826,2026-12-13T05:15:36+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.29928630.109321335776671389751865142169886439826,2026-12-13T11:30:30+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30025202.109321335776671389751865142169886439826,2026-12-14T14:20:02+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.29887703.109321335776671389751865142169886439826,2026-12-13T00:08:23+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30101242.109321335776671389751865142169886439826,2026-12-15T11:27:22+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.30123974.109321335776671389751865142169886439826,2026-12-15T17:46:14+02:00 urn:oid:2.49.0.0.246.0,urn:oid:2.49.0.1.246.0.0.2026.29991991.109321335776671389751865142169886439826,2026-12-14T05:06:31+02:00</references>
+        <info>
+          <language>fi-FI</language>
+          <category>Met</category>
+          <event>Liikennesää</event>
+          <urgency>Future</urgency>
+          <severity>Moderate</severity>
+          <certainty>Possible</certainty>
+          <eventCode>
+            <valueName>profile:cap:https://alerts.fmi.fi/cap/profile/v1.1.0</valueName>
+            <value>trafficWeather</value>
+          </eventCode>
+          <onset>2026-12-17T00:00:00+02:00</onset>
+          <expires>2026-12-17T09:00:00+02:00</expires>
+          <senderName>Ilmatieteen laitos</senderName>
+          <headline>Keltainen liikennesää: Paikoin maan keski- ja pohjoisosa, to 0.00 - 9.00</headline>
+          <description>Liikennesää: Ajokeli muuttuu huonoksi yöllä ja aamulla lumi- tai räntäsateen ja sään lauhtumisen vuoksi.</description>
+          <web>https://www.ilmatieteenlaitos.fi/varoitukset</web>
+          <contact>https://www.ilmatieteenlaitos.fi/yhteystiedot</contact>
+          <parameter>
+            <valueName>eventCause</valueName>
+            <value>snowOrSleet risingTemperature</value>
+          </parameter>
+          <parameter>
+            <valueName>color</valueName>
+            <value>yellow</value>
+          </parameter>
+          <parameter>
+            <valueName>probability</valueName>
+            <value>20</value>
+          </parameter>
+          <parameter>
+            <valueName>probabilityUom</valueName>
+            <value>%</value>
+          </parameter>
+          <parameter>
+            <valueName>typicalImpacts</valueName>
+            <value>Liikenteen sujuvuus heikentyy ja keskinopeus laskee. Onnettomuusriski on kohonnut.</value>
+          </parameter>
+          <area>
+            <areaDesc>Pohjois-Pohjanmaa</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-14</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Keminmaa</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>241</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Rovaniemi</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>698</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Posio</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>614</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Pello</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>854</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Simo</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>751</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Tornio</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>851</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Pohjois-Karjala</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-13</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Ylitornio</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>976</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Kainuu</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-05</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Kemijärvi</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>320</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Tervola</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>845</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Salla</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>732</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Ranua</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>683</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Pohjois-Savo</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-15</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Kemi</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>240</value>
+            </geocode>
+          </area>
+        </info>
+          <info>
+          <language>en-GB</language>
+          <category>Met</category>
+          <event>Traffic weather warning</event>
+          <urgency>Future</urgency>
+          <severity>Moderate</severity>
+          <certainty>Possible</certainty>
+          <eventCode>
+            <valueName>profile:cap:https://alerts.fmi.fi/cap/profile/v1.1.0</valueName>
+            <value>trafficWeather</value>
+          </eventCode>
+          <onset>2026-12-17T00:00:00+02:00</onset>
+          <expires>2026-12-17T09:00:00+02:00</expires>
+          <senderName>Finnish Meteorological Institute</senderName>
+          <headline>Yellow traffic weather warning: Locally in the middle and northern parts of the country, Thu 0.00 - 9.00</headline>
+          <description>Traffic weather warning: Bad road conditions are expected by night and in the morning because of snow or sleet and rising temperature.</description>
+          <web>https://en.ilmatieteenlaitos.fi/warnings</web>
+          <contact>https://en.ilmatieteenlaitos.fi/contact-information</contact>
+          <parameter>
+            <valueName>eventCause</valueName>
+            <value>snowOrSleet risingTemperature</value>
+          </parameter>
+          <parameter>
+            <valueName>color</valueName>
+            <value>yellow</value>
+          </parameter>
+          <parameter>
+            <valueName>probability</valueName>
+            <value>20</value>
+          </parameter>
+          <parameter>
+            <valueName>probabilityUom</valueName>
+            <value>%</value>
+          </parameter>
+          <parameter>
+            <valueName>typicalImpacts</valueName>
+            <value>Disruptions in traffic flow. Enhanced risk of traffic accidents.</value>
+          </parameter>
+          <area>
+            <areaDesc>North Ostrobothnia</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-14</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Keminmaa</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>241</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Rovaniemi</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>698</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Posio</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>614</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Pello</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>854</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Simo</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>751</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Tornio</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>851</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>North Karelia</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-13</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Ylitornio</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>976</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Kainuu</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-05</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Kemijärvi</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>320</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Tervola</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>845</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Salla</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>732</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Ranua</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>683</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Pohjois-Savo</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>ISO 3166-2</valueName>
+              <value>FI-15</value>
+            </geocode>
+          </area>
+          <area>
+            <areaDesc>Kemi</areaDesc>
+            <polygon>61.0,23.0 61.1,23.0 61.1,23.1 61.0,23.0</polygon>
+            <geocode>
+              <valueName>FI-kuntanumero</valueName>
+              <value>240</value>
+            </geocode>
+          </area>
+        </info>
+      </alert>
+    </content>
+    <summary type="text">Traffic weather warning: Bad road conditions are expected by night and in the morning because of snow or sleet and rising temperature.</summary>
+  </entry>
+</feed>

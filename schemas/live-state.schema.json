@@ -327,6 +327,12 @@
       },
       "title": "Voice Prompts",
       "type": "array"
+    },
+    "forecast_scenario": {
+      "default": false,
+      "description": "A scripted demo forecast is running in place of FMI's; ask for the forecast",
+      "title": "Forecast Scenario",
+      "type": "boolean"
     }
   },
   "required": [

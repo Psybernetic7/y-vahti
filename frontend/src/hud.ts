@@ -1,5 +1,5 @@
 // The panels around the 3D view: weather, Incidents with the Operator's buttons, demo controls.
-import { decide, getScenarios, resetDemo, setSpeed, startScenario, type Incident, type LiveState } from './api';
+import { decide, getScenarios, resetDemo, setSpeed, startColdSnap, startScenario, type Incident, type LiveState } from './api';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const el = (tag: string, text = '', cls = '') => {
@@ -23,6 +23,7 @@ export class Hud {
       $<HTMLSelectElement>('speed').value = '1'; // the backend also goes back to 1
       this.run(resetDemo());
     };
+    $('cold-snap').onclick = () => this.run(startColdSnap());
     this.connected(false);
     this.empty();
   }

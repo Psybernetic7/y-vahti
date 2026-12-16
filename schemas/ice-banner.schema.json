@@ -1,0 +1,128 @@
+{
+  "$defs": {
+    "IceSource": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "examples": [
+            "Road surface, Rautaharkko"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "state": {
+          "$ref": "#/$defs/IceSourceState"
+        },
+        "values": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ]
+          },
+          "description": "The source's key values, for showing as they are",
+          "title": "Values",
+          "type": "object"
+        },
+        "fetched_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "When the backend last read this source; null: never",
+          "title": "Fetched At"
+        }
+      },
+      "required": [
+        "name",
+        "state",
+        "values",
+        "fetched_at"
+      ],
+      "title": "IceSource",
+      "type": "object"
+    },
+    "IceSourceState": {
+      "enum": [
+        "active",
+        "clear",
+        "unknown"
+      ],
+      "title": "IceSourceState",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Message H: one square-wide line saying the paving may be icy. An estimate, not a measurement.",
+  "properties": {
+    "active": {
+      "title": "Active",
+      "type": "boolean"
+    },
+    "reasons": {
+      "description": "Why it is active, in plain words; empty when it is not",
+      "items": {
+        "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+    },
+    "since": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When the reasons began, where known",
+      "title": "Since"
+    },
+    "until": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When it should clear, including the hold, where known",
+      "title": "Until"
+    },
+    "sources": {
+      "items": {
+        "$ref": "#/$defs/IceSource"
+      },
+      "title": "Sources",
+      "type": "array"
+    },
+    "note": {
+      "title": "Note",
+      "type": "string"
+    }
+  },
+  "required": [
+    "active",
+    "reasons",
+    "since",
+    "until",
+    "sources",
+    "note"
+  ],
+  "title": "IceBanner",
+  "type": "object",
+  "$id": "https://github.com/Psybernetic7/y-vahti/schemas/ice-banner.schema.json"
+}

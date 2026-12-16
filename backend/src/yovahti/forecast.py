@@ -28,6 +28,7 @@ from yovahti.weather import ForecastStep, Weather, wind_chill_c
 
 ZONES_FILE = Path(__file__).resolve().parents[3] / "geodata" / "market-zones.geojson"
 FORECAST_SOURCE = "FMI edited point forecast, place=tampere, hourly"
+SCENARIO_SOURCE = "Demo scenario: a scripted cold snap, not a real forecast"
 
 # --- Assumptions, not confirmed. The viewer shows them as such. ---------------------------------
 PATROL_RESPONSE_MIN = 8.0  # how fast a patrol can reach a spot; placeholder until security tells us
@@ -201,6 +202,7 @@ def forecast(
     hours: int = DEFAULT_HOURS,
     observed: tuple[Weather, datetime] | None = None,
     fetched_at: datetime | None = None,
+    scenario: bool = False,
 ) -> ColdMapForecast:
     """The forecast for up to `hours` hours from the hour nearest `now`, square-wide and per zone.
 
@@ -253,7 +255,8 @@ def forecast(
         return next((h.time for h in hours_ if h.flagged), None)
 
     return ColdMapForecast(
-        source=FORECAST_SOURCE,
+        source=SCENARIO_SOURCE if scenario else FORECAST_SOURCE,
+        scenario=scenario,
         fetched_at=fetched_at,
         computed_at=now,
         seam_c=None if seam is None else _round(seam),
@@ -290,3 +293,15 @@ def forecast_step_at(steps: list[ForecastStep], at: datetime) -> ForecastStep | 
     """The forecast hour within half an hour of `at`, or None."""
     nearest = min(steps, key=lambda s: abs(s.time - at), default=None)
     return nearest if nearest is not None and abs(nearest.time - at) <= timedelta(minutes=30) else None
+
+
+def cold_snap(start: datetime, hours: int = 24) -> list[ForecastStep]:
+    """The demo's scripted cold snap from `start`: two mild wet hours, then a steady fall to -20 °C by hour 12
+    while the wind turns from south to west and rises from 4 to 9 m/s. Not a real forecast."""
+    steps = []
+    for h in range(hours + 1):
+        k = min(max((h - 1) / 11, 0.0), 1.0)  # 0 until hour 1, 1 from hour 12
+        weather = Weather(temp_c=1.5 - 21.5 * k, wind_ms=4.0 + 5.0 * k, wind_dir_deg=180.0 + 90.0 * k)
+        rain = 0.8 if h < 2 else 0.0
+        steps.append(ForecastStep(start + timedelta(hours=h), weather, rain, None, None, 100.0 if h < 3 else 20.0))
+    return steps

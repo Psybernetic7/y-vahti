@@ -37,6 +37,7 @@ export type LiveState = {
   active_incidents: Incident[];
   light_commands: LightCommand[];
   voice_prompts: { pole_id: string; message: string }[];
+  forecast_scenario?: boolean; // a scripted demo forecast runs in place of FMI's
 };
 
 export type AmbientWeather = { temp_c: number; wind_ms: number; wind_dir_deg: number };
@@ -51,6 +52,66 @@ export type ColdMapGrid = {
   wind_chill_c: (number | null)[]; // row-major from the south-west; null inside a building or stall
   version: number;
   weather: AmbientWeather;
+};
+
+/** One alarm band of the forecast, as in schemas/cold-map-forecast.schema.json. Placeholders while not confirmed. */
+export type AlarmBand = {
+  lowest_wind_chill_c: number | null; // null: no lower limit
+  patrol_alert_cap_min: number;
+  target_to_reach_min: number;
+  response_needed_min: number;
+};
+export type ForecastHour = {
+  time: string;
+  weather: AmbientWeather; // after the seam, the temperature offset and the wind ratio
+  worst_wind_chill_c: number;
+  median_wind_chill_c: number;
+  band: number; // index into assumptions.bands
+  response_needed_min: number;
+  flagged: boolean; // response_needed_min is below assumptions.patrol_response_min
+};
+/** One zone in one hour; the values are null when the zone has no open cell on the Cold Map. */
+export type ZoneHour = {
+  time: string;
+  worst_wind_chill_c: number | null;
+  band: number | null;
+  response_needed_min: number | null;
+  flagged: boolean;
+};
+export type ZoneForecast = { zone_id: string; name: string; first_flagged_at: string | null; hours: ZoneHour[] };
+/** The Cold Map forecast, as in schemas/cold-map-forecast.schema.json. An estimate. */
+export type ColdMapForecast = {
+  source: string;
+  scenario: boolean; // a scripted demo forecast: not a real forecast
+  fetched_at: string | null;
+  computed_at: string;
+  seam_c: number | null;
+  assumptions: {
+    confirmed: boolean;
+    patrol_response_min: number;
+    temp_offset_c: number;
+    wind_ratio: number;
+    bands: AlarmBand[]; // mildest first
+  };
+  first_flagged_at: string | null;
+  hours: ForecastHour[]; // hourly, from the hour nearest computed_at
+  zones: ZoneForecast[];
+};
+
+/** The square-wide ice banner, as in schemas/ice-banner.schema.json. An estimate. */
+export type IceSource = {
+  name: string;
+  state: 'active' | 'clear' | 'unknown'; // unknown: not read yet, or too old; never read it as OK
+  values: Record<string, number | string>;
+  fetched_at: string | null;
+};
+export type IceBanner = {
+  active: boolean;
+  reasons: string[];
+  since: string | null;
+  until: string | null;
+  sources: IceSource[];
+  note: string;
 };
 
 export type Stall = { stall_id: string; lon: number; lat: number; heading_deg: number; width_m: number; depth_m: number; height_m: number };
@@ -103,6 +164,17 @@ export async function getSavedPlaces(): Promise<{ fetched: string; places: Saved
   return res.ok ? res.json() : null;
 }
 export const getColdMap = () => get<ColdMapGrid>('/api/cold-map');
+/** The Cold Map of the forecast hour within half an hour of `at` (an ISO time with its zone). */
+export const getColdMapAt = (at: string) => get<ColdMapGrid>(`/api/cold-map?at=${encodeURIComponent(at)}`);
+/** The forecast, or null when the backend has none (404: demo weather, or nothing fetched from FMI yet). */
+export async function getColdMapForecast(hours: number): Promise<ColdMapForecast | null> {
+  const res = await fetch(`/api/cold-map/forecast?hours=${hours}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`/api/cold-map/forecast answered ${res.status}`);
+  return res.json();
+}
+export const getIce = () => get<IceBanner>('/api/ice');
+export const startColdSnap = () => send('/api/demo/cold-snap');
 export const getLayout = () => get<SiteLayout>('/api/layout');
 export async function putLayout(layout: SiteLayout): Promise<SiteLayout> {
   const res = await fetch('/api/layout', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(layout) });

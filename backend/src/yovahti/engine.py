@@ -20,6 +20,7 @@ from yovahti.contracts import (
     ColdMapGrid,
     Concern,
     GuidedRoute,
+    IceBanner,
     Incident,
     LightCommand,
     LightMode,
@@ -37,12 +38,14 @@ from yovahti.forecast import (
     DEFAULT_HOURS,
     ShelterCache,
     Zone,
+    cold_snap,
     corrected,
     forecast,
     forecast_step_at,
     seam_c,
     steps_ahead,
 )
+from yovahti.ice import Fetched, IceWatch, PedestrianWarning, RoadReading, refreeze_at
 from yovahti.poles import Pole, nearest_pole
 from yovahti.routing import Building, Route, RoutePlanner
 from yovahti.warm_places import WarmPlace, is_open
@@ -138,11 +141,19 @@ class Engine:
         self._rebuild_cold_map()
         self.zones = zones or []  # for the forecast; without any it is square-wide only
         self._shelter_cache = ShelterCache(self._bounds(), self._buildings, self.zones)  # the forecast's own maps
+        self.forecast_scenario: list[ForecastStep] | None = None  # a scripted demo forecast, in place of FMI's
+        self.ice = IceWatch()
 
     def reset(self) -> None:
-        """Forget every Track (the demo's Reset button)."""
+        """Forget every Track, the forecast scenario and the ice banner's hold (the demo's Reset button)."""
         self.tracks.clear()
         self._sensor_ids.clear()
+        self.forecast_scenario = None
+        self.ice.reset()
+
+    def start_cold_snap(self, now: datetime) -> None:
+        """Run the scripted cold snap from `now` in place of FMI's forecast, until reset."""
+        self.forecast_scenario = cold_snap(now)
 
     def set_weather(
         self, weather: Weather, mode: WeatherMode = WeatherMode.FIXED, observed_at: datetime | None = None
@@ -199,8 +210,8 @@ class Engine:
         )
 
     def _observed(self) -> tuple[Weather, datetime] | None:
-        """The live observation and its time, for the forecast's seam; None in fixed mode."""
-        if self.weather_mode is WeatherMode.LIVE and self.weather_observed_at is not None:
+        """The live observation and its time, for the forecast's seam; None in fixed mode or during a scenario."""
+        if self.forecast_scenario is None and self.weather_mode is WeatherMode.LIVE and self.weather_observed_at:
             return self.weather, self.weather_observed_at
         return None
 
@@ -210,9 +221,25 @@ class Engine:
         now: datetime,
         hours: int = DEFAULT_HOURS,
         fetched_at: datetime | None = None,
+        scenario: bool = False,
     ) -> ColdMapForecast:
         """The Cold Map forecast from the caller's forecast hours. It never touches the live Cold Map."""
-        return forecast(steps, self._shelter_cache, now, hours, self._observed(), fetched_at)
+        return forecast(steps, self._shelter_cache, now, hours, self._observed(), fetched_at, scenario)
+
+    def ice_banner(
+        self,
+        now: datetime,
+        warnings: Fetched[list[PedestrianWarning]] | None,
+        road: Fetched[RoadReading] | None,
+        steps: list[ForecastStep],
+        forecast_fetched_at: datetime | None,
+        scenario: bool = False,
+    ) -> IceBanner:
+        """The square-wide ice banner; the forecast rule runs on the same corrected hours as the forecast."""
+        seam = seam_c(steps, self._observed(), now)
+        hours = [(s.time, corrected(s, seam, now).temp_c, s.precipitation_mm) for s in steps]
+        name = "Our forecast rule, on the demo scenario" if scenario else "Our forecast rule"
+        return self.ice.banner(now, warnings, road, refreeze_at(hours, now), forecast_fetched_at, name)
 
     def forecast_cold_map_grid(self, steps: list[ForecastStep], now: datetime, at: datetime) -> ColdMapGrid | None:
         """The Cold Map for the forecast hour at `at`, in the live grid's shape; None without Poles or that hour."""
@@ -371,6 +398,7 @@ class Engine:
             active_incidents=incidents,
             light_commands=[cmd for _, cmd in lights.values()],
             voice_prompts=voice,
+            forecast_scenario=self.forecast_scenario is not None,
         )
 
     # --- helpers ---------------------------------------------------------------

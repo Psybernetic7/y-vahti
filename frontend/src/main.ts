@@ -2,6 +2,8 @@ import type { PhotoSource } from './aerial';
 import { connectLive, getPoles, getSavedPlaces, getWarmPlaces } from './api';
 import { ColdMap } from './coldmap';
 import { Editor } from './editor';
+import { Forecast } from './forecast';
+import { Ice } from './ice';
 import { loadGround } from './geo';
 import { Hud } from './hud';
 import { Lights } from './lights';
@@ -17,6 +19,9 @@ await loadGround().catch((e: Error) => hud.loading(e.message));
 const twin = new Twin(document.getElementById('scene') as HTMLCanvasElement);
 const tracks = new Tracks(twin, document.getElementById('labels')!);
 const coldMap = new ColdMap(twin);
+const forecast = new Forecast(coldMap);
+const ice = new Ice();
+let forecastSource = ''; // the weather mode and scenario last seen, to ask for the ice banner again on a change
 let lights: Lights | null = null;
 let places: Places | null = null;
 if (import.meta.env.DEV) Object.assign(window, { twin, tracks, getLights: () => lights });
@@ -53,7 +58,10 @@ async function showGoogleCredit(): Promise<void> {
 }
 input('show-tiles').onchange = () => twin.showBuildings(input('show-tiles').checked);
 input('show-poles').onchange = () => lights && (lights.group.visible = input('show-poles').checked);
-input('show-cold-map').onchange = () => (coldMap.visible = input('show-cold-map').checked);
+input('show-cold-map').onchange = () => {
+  coldMap.visible = input('show-cold-map').checked;
+  forecast.coldMapShown = input('show-cold-map').checked;
+};
 hud.onFocus = (id) => {
   const at = tracks.position(id);
   if (!at) return;
@@ -99,6 +107,13 @@ connectLive(
     lights?.set(s);
     places?.set(s);
     coldMap.set(s.cold_map_version);
+    forecast.setMode(s.weather_mode, s.forecast_scenario ?? false);
+    ice.setNow(s.timestamp);
+    const source = `${s.weather_mode} ${s.forecast_scenario ?? false}`;
+    if (source !== forecastSource) {
+      if (forecastSource) ice.reload();
+      forecastSource = source;
+    }
   },
   (ok) => {
     hud.connected(ok);
