@@ -173,8 +173,8 @@ async def demo_scenarios() -> list[str]:
 
 
 @app.post("/api/demo/scenario", status_code=202)
-async def demo_scenario(req: DemoScenario) -> dict[str, str]:
-    return {"actor_id": scenarios.start(req.name, clock.now())}
+async def demo_scenario(req: DemoScenario) -> dict[str, list[str]]:
+    return {"actor_ids": scenarios.start(req.name, clock.now())}
 
 
 @app.post("/api/demo/speed")

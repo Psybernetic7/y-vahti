@@ -55,11 +55,31 @@ def passer_by(t: float):
     return None if arrived else (e, n, Posture.WALKING, 0.6, 16.0)
 
 
-SCRIPTS: dict[ScenarioName, Script] = {
-    ScenarioName.COLLAPSE: collapse,
-    ScenarioName.LOST_WANDERER: lost_wanderer,
-    ScenarioName.TRAM_STOP_SITTER: tram_stop_sitter,
-    ScenarioName.PASSER_BY: passer_by,
+def _sitter(e: float, n: float) -> Script:
+    """Sits down at (e, n), shifts about for a few seconds, then stays still."""
+
+    def script(t: float):
+        return (e, n, Posture.SITTING, 0.05, 11.0) if t >= 6 else (e, n, Posture.SITTING, 0.4, 15.0)
+
+    return script
+
+
+# Shelter contrast: two people sit down at the same moment. Spots picked from the Cold Map under the
+# default fixed Ambient Weather (from 200°) with the market's stalls in place:
+# - open ground north of the stalls, 5 m from POLE_11: full Ambient wind, about -25.1 °C wind chill
+# - against the lee side of a stall, 7 m from POLE_21: about -20.4 °C
+# The exposed one reaches Check-in about 35 s sooner and Patrol Alert about 70 s sooner. Moving a stall or
+# turning the wind changes this.
+exposed_sitter = _sitter(327617.5, 6822665.5)
+sheltered_sitter = _sitter(327611.5, 6822561.5)
+
+
+SCRIPTS: dict[ScenarioName, tuple[Script, ...]] = {
+    ScenarioName.COLLAPSE: (collapse,),
+    ScenarioName.LOST_WANDERER: (lost_wanderer,),
+    ScenarioName.TRAM_STOP_SITTER: (tram_stop_sitter,),
+    ScenarioName.PASSER_BY: (passer_by,),
+    ScenarioName.SHELTER_CONTRAST: (exposed_sitter, sheltered_sitter),
 }
 
 
@@ -91,10 +111,14 @@ class ScenarioSource:
         self.actors: dict[str, Actor] = {}
         self._cursor: datetime | None = None
 
-    def start(self, name: ScenarioName, now: datetime) -> str:
-        actor_id = f"{name.value}_{secrets.token_hex(2)}"
-        self.actors[actor_id] = Actor(actor_id, SCRIPTS[name], now, random.Random(actor_id))
-        return actor_id
+    def start(self, name: ScenarioName, now: datetime) -> list[str]:
+        """Add the scenario's people, all starting now; returns their actor IDs."""
+        ids = []
+        for script in SCRIPTS[name]:
+            actor_id = f"{name.value}_{secrets.token_hex(2)}"
+            self.actors[actor_id] = Actor(actor_id, script, now, random.Random(actor_id))
+            ids.append(actor_id)
+        return ids
 
     def reset(self) -> None:
         self.actors.clear()

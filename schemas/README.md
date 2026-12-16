@@ -7,7 +7,7 @@ The JSON messages between Sensor Units, the backend and the frontend. The source
 | A. Sensor event | Sensor Unit → backend | `POST /api/sensor/event` | `sensor-event.schema.json` |
 | B. Live state | backend → frontend & Pole hardware | WebSocket `/ws/live`, full state every tick | `live-state.schema.json` |
 | C. Operator action | frontend → backend | `POST /api/operator/action` | `operator-action.schema.json` |
-| D. Demo: add a scripted person | frontend → backend | `POST /api/demo/scenario` | `demo-scenario.schema.json` |
+| D. Demo: add a scenario's scripted people | frontend → backend | `POST /api/demo/scenario` | `demo-scenario.schema.json` |
 | D. Demo: clock speed | frontend → backend | `POST /api/demo/speed` | `demo-speed.schema.json` |
 | D. Demo: Ambient Weather | frontend → backend | `POST /api/demo/weather` | `demo-weather.schema.json` |
 | F. Cold Map | backend → frontend | `GET /api/cold-map` | `cold-map.schema.json` |

@@ -164,10 +164,11 @@ class ScenarioName(StrEnum):
     LOST_WANDERER = "lost_wanderer"  # circles around, drifting across Poles
     TRAM_STOP_SITTER = "tram_stop_sitter"  # sits at the tram stop, soon goes still and needs a Check-in
     PASSER_BY = "passer_by"  # walks straight across and leaves
+    SHELTER_CONTRAST = "shelter_contrast"  # two people sit still at once, one exposed, one in a stall's lee
 
 
 class DemoScenario(Contract):
-    """POST /api/demo/scenario: add one scripted person to the square now."""
+    """POST /api/demo/scenario: add a scenario's scripted people (one or more) to the square now."""
 
     name: ScenarioName
 
