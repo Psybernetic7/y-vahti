@@ -25,13 +25,13 @@ from yovahti.contracts import (
     WeatherMode,
 )
 from yovahti.engine import Engine
-from yovahti.fmi import FMI_URL, POLL_S, parse_fmi
+from yovahti.fmi import FMI_FORECAST_URL, FMI_URL, FORECAST_POLL_S, POLL_S, parse_fmi, parse_fmi_forecast
 from yovahti.layout import LAYOUT_FILE, check_layout, load_layout, load_market_scenery, save_layout
 from yovahti.poles import POLES_FILE, load_poles
 from yovahti.routing import RoutePlanner, load_buildings
 from yovahti.scenarios import ScenarioSource
 from yovahti.warm_places import WARM_PLACES_FILE, load_warm_places
-from yovahti.weather import FIXED_WEATHER, Weather
+from yovahti.weather import FIXED_WEATHER, ForecastStep, Weather
 
 TICK_WALL_S = 1.0  # how often clients get a LiveState, in real seconds, whatever the clock speed
 
@@ -51,6 +51,8 @@ clients: set[WebSocket] = set()
 log = logging.getLogger(__name__)
 last_live: tuple[Weather, datetime] | None = None  # the last valid FMI reading, kept through failures and mode changes
 poller: asyncio.Task | None = None  # polls FMI while in live mode; None in fixed mode
+last_forecast: list[ForecastStep] = []  # the last FMI forecast with any hours, kept through failures and mode changes
+forecast_poller: asyncio.Task | None = None  # fetches the forecast hourly while in live mode; None in fixed mode
 
 
 def fetch_fmi() -> str:
@@ -77,6 +79,27 @@ async def poll_fmi() -> None:
     engine.set_weather(reading[0], WeatherMode.LIVE, reading[1])
 
 
+def fetch_fmi_forecast() -> str:
+    """One blocking request for FMI's forecast. Tests swap this out; nothing else touches the network."""
+    with urllib.request.urlopen(FMI_FORECAST_URL, timeout=15) as reply:
+        return reply.read().decode("utf-8")
+
+
+async def poll_fmi_forecast() -> None:
+    """Ask FMI for its forecast once and keep it. A failed request or a forecast with no hours keeps the last one."""
+    global last_forecast
+    try:
+        text = await asyncio.to_thread(fetch_fmi_forecast)
+    except Exception as error:
+        log.warning("FMI forecast request failed, keeping the last forecast: %s", error)
+        return
+    forecast = parse_fmi_forecast(text)
+    if not forecast:
+        log.warning("FMI forecast reply had no valid hours, keeping the last forecast")
+        return
+    last_forecast = forecast
+
+
 async def poll_fmi_forever() -> None:
     while True:
         await asyncio.sleep(POLL_S)
@@ -86,23 +109,40 @@ async def poll_fmi_forever() -> None:
             log.exception("FMI poll failed; polling goes on")
 
 
+async def poll_fmi_forecast_forever() -> None:
+    while True:
+        await asyncio.sleep(FORECAST_POLL_S)
+        try:
+            await poll_fmi_forecast()
+        except Exception:
+            log.exception("FMI forecast poll failed; polling goes on")
+
+
 def stop_polling() -> None:
-    global poller
+    global poller, forecast_poller
     if poller is not None:
         poller.cancel()
         poller = None
+    if forecast_poller is not None:
+        forecast_poller.cancel()
+        forecast_poller = None
 
 
 async def go_live() -> None:
-    """Switch to live weather: fetch now, then every POLL_S. Until a first valid reading the weather stays as it was."""
+    """Switch to live weather: fetch now, then every POLL_S. Until a first valid reading the weather stays as it was.
+
+    The forecast is fetched now too, then every FORECAST_POLL_S.
+    """
     stop_polling()
     if last_live is not None:
         engine.set_weather(last_live[0], WeatherMode.LIVE, last_live[1])
     else:
         engine.set_weather(engine.weather, WeatherMode.LIVE, None)
     await poll_fmi()
-    global poller
+    await poll_fmi_forecast()
+    global poller, forecast_poller
     poller = asyncio.create_task(poll_fmi_forever())
+    forecast_poller = asyncio.create_task(poll_fmi_forecast_forever())
 
 
 def go_fixed(weather: Weather) -> None:

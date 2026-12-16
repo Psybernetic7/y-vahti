@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from datetime import datetime
 
 
 @dataclass(frozen=True)
@@ -6,6 +7,18 @@ class Weather:
     temp_c: float
     wind_ms: float
     wind_dir_deg: float  # direction the wind blows FROM
+
+
+@dataclass(frozen=True)
+class ForecastStep:
+    """The forecast Ambient Weather for one hour, with the extra values the forecast gives. None where FMI had none."""
+
+    time: datetime  # UTC
+    weather: Weather
+    precipitation_mm: float | None  # fallen in the hour up to `time`
+    dew_point_c: float | None
+    humidity_pct: float | None
+    cloud_cover_pct: float | None
 
 
 FIXED_WEATHER = Weather(temp_c=-15.2, wind_ms=6.4, wind_dir_deg=200)  # the demo's default cold

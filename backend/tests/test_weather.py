@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from yovahti import app as app_module
 from yovahti.app import app
 from yovahti.weather import FIXED_WEATHER
 
@@ -171,3 +172,55 @@ def test_the_background_poll_keeps_the_last_reading_when_fmi_fails(client, fmi, 
     assert fmi.calls > calls
     state = live_state(client)
     assert weather_of(state) == FMI_READING and state["weather_mode"] == "live"
+
+
+FORECAST_HOURS = [
+    "2026-12-16T08:00:00+00:00",
+    "2026-12-16T09:00:00+00:00",
+    "2026-12-16T10:00:00+00:00",
+    "2026-12-16T11:00:00+00:00",
+]  # the hours in forecast_normal.xml
+
+
+def forecast_hours():
+    return [step.time.isoformat() for step in app_module.last_forecast]
+
+
+def test_live_mode_fetches_the_forecast(client, fmi_forecast):
+    client.post("/api/demo/weather", json={"mode": "live"})
+    assert fmi_forecast.calls == 1
+    assert forecast_hours() == FORECAST_HOURS
+
+
+def test_fixed_mode_never_asks_for_the_forecast(client, fmi_forecast):
+    client.post("/api/demo/weather", json={"mode": "fixed", "temp_c": -3})
+    client.post("/api/demo/reset")
+    assert fmi_forecast.calls == 0 and app_module.last_forecast == []
+
+
+@pytest.mark.parametrize("bad_reply", [OSError("FMI is down"), "", "<html>503</html>", NORMAL_FMI])
+def test_a_failed_forecast_fetch_keeps_the_last_forecast(client, fmi_forecast, bad_reply):
+    client.post("/api/demo/weather", json={"mode": "live"})
+    fmi_forecast.reply = bad_reply
+    client.post("/api/demo/weather", json={"mode": "live"})  # fetches again, now failing
+    assert fmi_forecast.calls == 2
+    assert forecast_hours() == FORECAST_HOURS
+
+
+def test_the_forecast_is_fetched_every_forecast_poll_and_stops_in_fixed_mode(client, fmi_forecast, monkeypatch):
+    monkeypatch.setattr("yovahti.app.FORECAST_POLL_S", 0.01)
+    client.post("/api/demo/weather", json={"mode": "live"})
+    time.sleep(0.2)
+    assert fmi_forecast.calls > 2
+    client.post("/api/demo/weather", json={"mode": "fixed"})
+    stopped_at = fmi_forecast.calls
+    time.sleep(0.2)
+    assert fmi_forecast.calls == stopped_at
+    assert forecast_hours() == FORECAST_HOURS  # kept through the mode change
+
+
+def test_the_forecast_poll_is_slower_than_the_observation_poll(client, fmi, fmi_forecast, monkeypatch):
+    monkeypatch.setattr("yovahti.app.POLL_S", 0.01)
+    client.post("/api/demo/weather", json={"mode": "live"})
+    time.sleep(0.2)
+    assert fmi.calls > 2 and fmi_forecast.calls == 1
