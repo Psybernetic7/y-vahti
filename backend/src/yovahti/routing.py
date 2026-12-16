@@ -4,6 +4,7 @@ Pure geometry and search: no clock, no Tracks. The engine decides when to plan.
 """
 
 import heapq
+import itertools
 import json
 import math
 from dataclasses import dataclass
@@ -26,8 +27,8 @@ class Building:
     """A footprint: an outer ring and any courtyards, each ring closed."""
 
     def __init__(self, rings: list[list[Point]]) -> None:
-        self.edges = [edge for ring in rings for edge in zip(ring, ring[1:])]
-        es, ns = zip(*rings[0])
+        self.edges = [edge for ring in rings for edge in itertools.pairwise(ring)]
+        es, ns = zip(*rings[0], strict=True)
         self.box = (min(es), min(ns), max(es), max(ns))
 
     def contains(self, p: Point) -> bool:

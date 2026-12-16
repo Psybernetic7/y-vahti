@@ -14,7 +14,6 @@ from fastapi.testclient import TestClient
 from pyproj import Transformer
 
 from yovahti.app import app
-
 from yovahti.contracts import SensorEvent, Stall
 from yovahti.engine import Engine
 from yovahti.export_schemas import SCHEMAS_DIR
@@ -167,7 +166,13 @@ def test_saving_a_layout_changes_the_cold_map_version(layout_file):
         assert client.put("/api/layout", json=layout).status_code == 200
         saved = live_version(client)
         assert saved != before
-        assert client.put("/api/layout", json={"stalls": [], "sensor_units": [{**layout["sensor_units"][0], "mount_id": "NOWHERE"}]}).status_code == 422
+        assert (
+            client.put(
+                "/api/layout",
+                json={"stalls": [], "sensor_units": [{**layout["sensor_units"][0], "mount_id": "NOWHERE"}]},
+            ).status_code
+            == 422
+        )
         assert live_version(client) == saved  # a rejected layout changes nothing
 
 

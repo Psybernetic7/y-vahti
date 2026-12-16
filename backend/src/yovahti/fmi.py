@@ -29,7 +29,9 @@ def parse_fmi(text: str) -> tuple[Weather, datetime] | None:
         return None
     steps: dict[str, dict[str, float]] = defaultdict(dict)
     for el in root.iterfind(".//BsWfs:BsWfsElement", _NS):
-        time, name, value = (el.findtext(f"BsWfs:{tag}", namespaces=_NS) for tag in ("Time", "ParameterName", "ParameterValue"))
+        time, name, value = (
+            el.findtext(f"BsWfs:{tag}", namespaces=_NS) for tag in ("Time", "ParameterName", "ParameterValue")
+        )
         if time and name in _PARAMS and value:
             try:
                 v = float(value)

@@ -90,9 +90,7 @@ class Incident(Contract):
     stage: Stage
     local_wind_chill_c: float | None = Field(default=None, description="Cold Map value at the Track")
     guided_route: GuidedRoute | None = None
-    patrol_requested: bool = Field(
-        default=False, description="True once the Operator confirmed a Patrol Alert"
-    )
+    patrol_requested: bool = Field(default=False, description="True once the Operator confirmed a Patrol Alert")
     recommended_action: str = Field(examples=["Send a Patrol to east of Raatihuone; confirm before calling 112."])
 
 
@@ -213,7 +211,11 @@ class SensorUnit(Contract):
     """A placed Sensor Unit. It sees bodies within range_m and half of fov_deg to either side of heading_deg."""
 
     unit_id: str = Field(min_length=1, examples=["UNIT_01"])
-    mount_id: str = Field(min_length=1, description="The pole_id or stall_id it is mounted on, or a gate or fence in market-2026.json", examples=["POLE_04"])
+    mount_id: str = Field(
+        min_length=1,
+        description="The pole_id or stall_id it is mounted on, or a gate or fence in market-2026.json",
+        examples=["POLE_04"],
+    )
     lon: Lon
     lat: Lat
     height_m: float = Field(default=2.5, gt=0, le=100, description="Above the ground")

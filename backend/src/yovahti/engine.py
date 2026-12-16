@@ -4,6 +4,7 @@ It never reads the wall clock (ADR 0001): every call takes `now` from the caller
 so live, sped-up demo and replay all run this same code.
 """
 
+import itertools
 import math
 import secrets
 from collections import deque
@@ -37,6 +38,7 @@ from yovahti.warm_places import WarmPlace, is_open
 from yovahti.weather import Weather, wind_chill_c
 
 _to_3067 = Transformer.from_crs(4326, 3067, always_xy=True)
+
 
 @dataclass(frozen=True)
 class Params:
@@ -333,7 +335,7 @@ class Engine:
             for q in t.path:
                 if math.hypot(q[1] - pts[-1][1], q[2] - pts[-1][2]) >= p.path_step_m:
                     pts.append(q)
-            walked = sum(math.hypot(b[1] - a[1], b[2] - a[2]) for a, b in zip(pts, pts[1:]))
+            walked = sum(math.hypot(b[1] - a[1], b[2] - a[2]) for a, b in itertools.pairwise(pts))
             net = math.hypot(t.path[-1][1] - t.path[0][1], t.path[-1][2] - t.path[0][2])
             if walked >= p.wander_min_path_m and net <= p.wander_max_straightness * walked:
                 return Concern.WANDERING
@@ -342,7 +344,11 @@ class Engine:
     def _stage(self, score: float, current: Stage) -> Stage:
         p = self.params
         target = (
-            Stage.PATROL_ALERT if score >= p.patrol_alert_at else Stage.CHECK_IN if score >= p.check_in_at else Stage.NORMAL
+            Stage.PATROL_ALERT
+            if score >= p.patrol_alert_at
+            else Stage.CHECK_IN
+            if score >= p.check_in_at
+            else Stage.NORMAL
         )
         if _STAGE_ORDER.index(target) >= _STAGE_ORDER.index(current):
             return target

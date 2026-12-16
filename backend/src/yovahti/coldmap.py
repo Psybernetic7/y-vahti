@@ -51,7 +51,7 @@ def stall_obstacle(stall: Stall) -> Obstacle:
         (e + sx * w * right[0] + sy * d * front[0], n + sx * w * right[1] + sy * d * front[1])
         for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))
     ]
-    return Obstacle(list(zip(corners, corners[1:] + corners[:1])), stall.height_m)
+    return Obstacle(list(zip(corners, corners[1:] + corners[:1], strict=True)), stall.height_m)
 
 
 def wind_dir_moved(a: float, b: float) -> bool:
@@ -124,5 +124,7 @@ class ColdMap:
             flips = np.zeros((hi - lo, width + 1), dtype=np.int8)
             np.add.at(flips, (row, np.clip(np.floor(x - 0.5).astype(int) + 1, 0, width)), 1)
             covered = np.cumsum(flips, axis=1)[:, :width] % 2 == 1
-            reach[lo:hi] = np.where(covered, np.maximum(reach[lo:hi], RECOVERY_HEIGHTS * o.height_m / CELL_M), reach[lo:hi])
+            reach[lo:hi] = np.where(
+                covered, np.maximum(reach[lo:hi], RECOVERY_HEIGHTS * o.height_m / CELL_M), reach[lo:hi]
+            )
         return reach

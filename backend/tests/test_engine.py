@@ -26,7 +26,9 @@ def event(t, pole, sid, de, dn, posture, motion, bpm=14.0):
         pole_id=pole,
         timestamp=t,
         source="test",
-        detections=[dict(sensor_track_id=sid, lon=lon, lat=lat, posture=posture, motion_level=motion, breathing_bpm=bpm)],
+        detections=[
+            dict(sensor_track_id=sid, lon=lon, lat=lat, posture=posture, motion_level=motion, breathing_bpm=bpm)
+        ],
     )
 
 
@@ -43,7 +45,9 @@ def run(engine, seconds, make_event, every=1):
 
 
 def first_time(states, stage):
-    return next((i for i, st in enumerate(states) if st.active_incidents and st.active_incidents[0].stage == stage), None)
+    return next(
+        (i for i, st in enumerate(states) if st.active_incidents and st.active_incidents[0].stage == stage), None
+    )
 
 
 def test_wind_chill_formula():

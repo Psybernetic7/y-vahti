@@ -1,6 +1,6 @@
 """Play a scenario in real time and POST its sensor events to a running backend, the way the ESP32 will.
 
-    uv run python -m yovahti.fake_sensor collapse --url http://localhost:8000
+uv run python -m yovahti.fake_sensor collapse --url http://localhost:8000
 """
 
 import argparse

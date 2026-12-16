@@ -12,7 +12,12 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8", "httpx>=0.27"]
+dev = [
+    "pytest>=8",
+    "httpx>=0.27",
+    "ruff>=0.17.7",
+    "pyright>=1.1.414",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -23,3 +28,29 @@ packages = ["src/yovahti"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+filterwarnings = [
+    # fastapi's TestClient import trips this until starlette's httpx2 move settles
+    "ignore::starlette.exceptions.StarletteDeprecationWarning",
+]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "TID251"]
+
+# ADR 0001: the engine never reads the wall clock; it asks the injected clock.
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"datetime.datetime.now".msg = "ADR 0001: take `now` from the caller or the injected clock"
+"datetime.datetime.utcnow".msg = "ADR 0001: take `now` from the caller or the injected clock"
+"time.time".msg = "ADR 0001: take `now` from the caller or the injected clock"
+"time.monotonic".msg = "ADR 0001: take `now` from the caller or the injected clock"
+"asyncio.sleep".msg = "ADR 0001: domain timing runs on the injected clock"
+
+[tool.ruff.lint.per-file-ignores]
+# The edges that own real time: the clock itself, the server loop, and the CLIs that drive a running backend.
+"src/yovahti/{clock,app,fake_sensor,watch}.py" = ["TID251"]
+"tests/**" = ["TID251"]
+
+[tool.pyright]
+include = ["src"]

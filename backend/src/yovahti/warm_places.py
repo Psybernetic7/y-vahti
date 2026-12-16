@@ -55,7 +55,7 @@ def parse_hours(text: str) -> Week | None:
         return [[(0, 1440)] for _ in _DAYS]
     week: Week = [[] for _ in _DAYS]
     parts = re.split(r"(?<=\d)\s*([;,])\s*", text.strip())
-    for separator, rule in zip([";", *parts[1::2]], parts[0::2]):
+    for separator, rule in zip([";", *parts[1::2]], parts[0::2], strict=True):
         m = _RULE.fullmatch(rule)
         if m is None:
             return None

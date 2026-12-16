@@ -202,7 +202,12 @@ async def demo_weather(req: DemoWeather) -> dict[str, float | str]:
     else:
         go_fixed(replace(FIXED_WEATHER, **given))
     weather = engine.weather
-    return {"mode": req.mode, "temp_c": weather.temp_c, "wind_ms": weather.wind_ms, "wind_dir_deg": weather.wind_dir_deg}
+    return {
+        "mode": req.mode,
+        "temp_c": weather.temp_c,
+        "wind_ms": weather.wind_ms,
+        "wind_dir_deg": weather.wind_dir_deg,
+    }
 
 
 @app.get("/api/poles")

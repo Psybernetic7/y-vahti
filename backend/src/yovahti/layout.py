@@ -32,7 +32,10 @@ def check_layout(layout: SiteLayout, poles: list[Pole]) -> None:
             raise ValueError(f"Duplicate IDs: {', '.join(duplicates)}")
     for unit in layout.sensor_units:
         if unit.mount_id not in mounts:
-            raise ValueError(f"{unit.unit_id}: mount_id {unit.mount_id} is not a Pole, a stall in this layout, or a market gate or fence")
+            raise ValueError(
+                f"{unit.unit_id}: mount_id {unit.mount_id} is not a Pole, a stall in this layout, "
+                "or a market gate or fence"
+            )
 
 
 def market_layout(path: Path = MARKET_FILE) -> SiteLayout:
