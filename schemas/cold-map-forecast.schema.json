@@ -1,0 +1,366 @@
+{
+  "$defs": {
+    "AlarmBand": {
+      "additionalProperties": false,
+      "description": "One wind chill band of the alarm rule. Placeholders until security confirms real response times.",
+      "properties": {
+        "lowest_wind_chill_c": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The band holds wind chills from this value up to the next milder band's; null: no lower limit",
+          "title": "Lowest Wind Chill C"
+        },
+        "patrol_alert_cap_min": {
+          "description": "Patrol Alert at the latest this long after someone is down",
+          "minimum": 0,
+          "title": "Patrol Alert Cap Min",
+          "type": "number"
+        },
+        "target_to_reach_min": {
+          "description": "Reach the person within this long",
+          "minimum": 0,
+          "title": "Target To Reach Min",
+          "type": "number"
+        },
+        "response_needed_min": {
+          "description": "target_to_reach_min minus patrol_alert_cap_min",
+          "title": "Response Needed Min",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lowest_wind_chill_c",
+        "patrol_alert_cap_min",
+        "target_to_reach_min",
+        "response_needed_min"
+      ],
+      "title": "AlarmBand",
+      "type": "object"
+    },
+    "AmbientWeather": {
+      "additionalProperties": false,
+      "properties": {
+        "temp_c": {
+          "title": "Temp C",
+          "type": "number"
+        },
+        "wind_ms": {
+          "minimum": 0,
+          "title": "Wind Ms",
+          "type": "number"
+        },
+        "wind_dir_deg": {
+          "description": "Direction the wind blows FROM, degrees from north",
+          "exclusiveMaximum": 360,
+          "minimum": 0,
+          "title": "Wind Dir Deg",
+          "type": "number"
+        }
+      },
+      "required": [
+        "temp_c",
+        "wind_ms",
+        "wind_dir_deg"
+      ],
+      "title": "AmbientWeather",
+      "type": "object"
+    },
+    "ForecastAssumptions": {
+      "additionalProperties": false,
+      "description": "The settings the forecast rests on. Show them as assumed while `confirmed` is false.",
+      "properties": {
+        "confirmed": {
+          "description": "False while these are placeholders, not confirmed by the market's security",
+          "title": "Confirmed",
+          "type": "boolean"
+        },
+        "patrol_response_min": {
+          "description": "How fast a patrol is assumed to reach a spot",
+          "minimum": 0,
+          "title": "Patrol Response Min",
+          "type": "number"
+        },
+        "temp_offset_c": {
+          "description": "Added to the forecast temperature: city centre minus Siilinkari",
+          "title": "Temp Offset C",
+          "type": "number"
+        },
+        "wind_ratio": {
+          "description": "The forecast wind speed is multiplied by this",
+          "minimum": 0,
+          "title": "Wind Ratio",
+          "type": "number"
+        },
+        "bands": {
+          "description": "Mildest band first",
+          "items": {
+            "$ref": "#/$defs/AlarmBand"
+          },
+          "title": "Bands",
+          "type": "array"
+        }
+      },
+      "required": [
+        "confirmed",
+        "patrol_response_min",
+        "temp_offset_c",
+        "wind_ratio",
+        "bands"
+      ],
+      "title": "ForecastAssumptions",
+      "type": "object"
+    },
+    "ForecastHour": {
+      "additionalProperties": false,
+      "description": "The whole square in one forecast hour.",
+      "properties": {
+        "time": {
+          "format": "date-time",
+          "title": "Time",
+          "type": "string"
+        },
+        "weather": {
+          "$ref": "#/$defs/AmbientWeather",
+          "description": "The forecast Ambient Weather after the seam, the temperature offset and the wind ratio"
+        },
+        "worst_wind_chill_c": {
+          "description": "The coldest open cell of the Cold Map that hour",
+          "title": "Worst Wind Chill C",
+          "type": "number"
+        },
+        "median_wind_chill_c": {
+          "description": "The wind chill at the median shelter over the open cells",
+          "title": "Median Wind Chill C",
+          "type": "number"
+        },
+        "band": {
+          "description": "Index into assumptions.bands, from the worst wind chill",
+          "minimum": 0,
+          "title": "Band",
+          "type": "integer"
+        },
+        "response_needed_min": {
+          "description": "How fast a patrol must be able to reach the square that hour",
+          "title": "Response Needed Min",
+          "type": "number"
+        },
+        "flagged": {
+          "description": "response_needed_min is below assumptions.patrol_response_min",
+          "title": "Flagged",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "time",
+        "weather",
+        "worst_wind_chill_c",
+        "median_wind_chill_c",
+        "band",
+        "response_needed_min",
+        "flagged"
+      ],
+      "title": "ForecastHour",
+      "type": "object"
+    },
+    "ZoneForecast": {
+      "additionalProperties": false,
+      "properties": {
+        "zone_id": {
+          "examples": [
+            "zone_tent"
+          ],
+          "minLength": 1,
+          "title": "Zone Id",
+          "type": "string"
+        },
+        "name": {
+          "examples": [
+            "Tents and north gate"
+          ],
+          "title": "Name",
+          "type": "string"
+        },
+        "first_flagged_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The first flagged hour; null if none is",
+          "title": "First Flagged At"
+        },
+        "hours": {
+          "items": {
+            "$ref": "#/$defs/ZoneHour"
+          },
+          "title": "Hours",
+          "type": "array"
+        }
+      },
+      "required": [
+        "zone_id",
+        "name",
+        "first_flagged_at",
+        "hours"
+      ],
+      "title": "ZoneForecast",
+      "type": "object"
+    },
+    "ZoneHour": {
+      "additionalProperties": false,
+      "description": "One zone in one forecast hour. The values are null when the zone has no open cell on the Cold Map.",
+      "properties": {
+        "time": {
+          "format": "date-time",
+          "title": "Time",
+          "type": "string"
+        },
+        "worst_wind_chill_c": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Worst Wind Chill C"
+        },
+        "band": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Index into assumptions.bands",
+          "title": "Band"
+        },
+        "response_needed_min": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Response Needed Min"
+        },
+        "flagged": {
+          "title": "Flagged",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "time",
+        "flagged"
+      ],
+      "title": "ZoneHour",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Message G: when the square turns dangerous in the coming hours, square-wide and per zone. An estimate.",
+  "properties": {
+    "source": {
+      "examples": [
+        "FMI edited point forecast, place=tampere, hourly"
+      ],
+      "title": "Source",
+      "type": "string"
+    },
+    "fetched_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "When the backend last fetched the forecast",
+      "title": "Fetched At"
+    },
+    "computed_at": {
+      "description": "The engine clock time the forecast was worked out for",
+      "format": "date-time",
+      "title": "Computed At",
+      "type": "string"
+    },
+    "seam_c": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Observed minus forecast temperature at computed_at, added to the forecast and fading out over 6 hours; null without a live observation from the last hour",
+      "title": "Seam C"
+    },
+    "assumptions": {
+      "$ref": "#/$defs/ForecastAssumptions"
+    },
+    "first_flagged_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The first flagged hour of the square; null if none",
+      "title": "First Flagged At"
+    },
+    "hours": {
+      "description": "Hourly, from the hour nearest computed_at",
+      "items": {
+        "$ref": "#/$defs/ForecastHour"
+      },
+      "title": "Hours",
+      "type": "array"
+    },
+    "zones": {
+      "description": "Empty when there are no zones",
+      "items": {
+        "$ref": "#/$defs/ZoneForecast"
+      },
+      "title": "Zones",
+      "type": "array"
+    }
+  },
+  "required": [
+    "source",
+    "fetched_at",
+    "computed_at",
+    "seam_c",
+    "assumptions",
+    "first_flagged_at",
+    "hours",
+    "zones"
+  ],
+  "title": "ColdMapForecast",
+  "type": "object",
+  "$id": "https://github.com/Psybernetic7/y-vahti/schemas/cold-map-forecast.schema.json"
+}

@@ -1,0 +1,243 @@
+{
+ "type": "FeatureCollection",
+ "source": "Drawn by hand",
+ "description": "Cold Map forecast zones, approved 2026-12-16. Drawn by hand over geodata/market-2026.json and the Poles, as rectangles in local metres. Zones do not overlap and share their edges. Each zone takes its worst Cold Map value. Coordinates are WGS84.",
+ "features": [
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       23.75972,
+       61.4978191
+      ],
+      [
+       23.7600212,
+       61.4978191
+      ],
+      [
+       23.7600212,
+       61.4979638
+      ],
+      [
+       23.7598895,
+       61.4979638
+      ],
+      [
+       23.7598895,
+       61.4983076
+      ],
+      [
+       23.75972,
+       61.4983076
+      ],
+      [
+       23.75972,
+       61.4978191
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "zone_gate_west",
+    "name": "West gates"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       23.7600212,
+       61.4978191
+      ],
+      [
+       23.7605766,
+       61.4978191
+      ],
+      [
+       23.7605766,
+       61.4981086
+      ],
+      [
+       23.7602942,
+       61.4981086
+      ],
+      [
+       23.7602942,
+       61.4983076
+      ],
+      [
+       23.7598895,
+       61.4983076
+      ],
+      [
+       23.7598895,
+       61.4979638
+      ],
+      [
+       23.7600212,
+       61.4979638
+      ],
+      [
+       23.7600212,
+       61.4978191
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "zone_huts_west",
+    "name": "West hut lanes"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       23.7602942,
+       61.4981086
+      ],
+      [
+       23.7616967,
+       61.4981086
+      ],
+      [
+       23.7616967,
+       61.4983076
+      ],
+      [
+       23.7602942,
+       61.4983076
+      ],
+      [
+       23.7602942,
+       61.4981086
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "zone_tent",
+    "name": "Tents and north gate"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       23.7605766,
+       61.4978191
+      ],
+      [
+       23.7610566,
+       61.4978191
+      ],
+      [
+       23.7610566,
+       61.4981086
+      ],
+      [
+       23.7605766,
+       61.4981086
+      ],
+      [
+       23.7605766,
+       61.4978191
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "zone_huts_east",
+    "name": "East hut lanes"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       23.7610566,
+       61.4978191
+      ],
+      [
+       23.7618096,
+       61.4978191
+      ],
+      [
+       23.7618096,
+       61.4983076
+      ],
+      [
+       23.7616967,
+       61.4983076
+      ],
+      [
+       23.7616967,
+       61.4981086
+      ],
+      [
+       23.7610566,
+       61.4981086
+      ],
+      [
+       23.7610566,
+       61.4978191
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "zone_theatre",
+    "name": "Theatre side"
+   }
+  },
+  {
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       23.7595506,
+       61.4975477
+      ],
+      [
+       23.7618096,
+       61.4975477
+      ],
+      [
+       23.7618096,
+       61.4978191
+      ],
+      [
+       23.7595506,
+       61.4978191
+      ],
+      [
+       23.7595506,
+       61.4975477
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "id": "zone_square",
+    "name": "Open square"
+   }
+  }
+ ]
+}

@@ -10,10 +10,11 @@ from collections.abc import AsyncIterator
 from dataclasses import replace
 from datetime import UTC, datetime
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 
 from yovahti.clock import ScaledClock
 from yovahti.contracts import (
+    ColdMapForecast,
     ColdMapGrid,
     DemoScenario,
     DemoSpeed,
@@ -26,6 +27,7 @@ from yovahti.contracts import (
 )
 from yovahti.engine import Engine
 from yovahti.fmi import FMI_FORECAST_URL, FMI_URL, FORECAST_POLL_S, POLL_S, parse_fmi, parse_fmi_forecast
+from yovahti.forecast import DEFAULT_HOURS, MAX_HOURS, load_zones
 from yovahti.layout import LAYOUT_FILE, check_layout, load_layout, load_market_scenery, save_layout
 from yovahti.poles import POLES_FILE, load_poles
 from yovahti.routing import RoutePlanner, load_buildings
@@ -44,6 +46,7 @@ engine = Engine(
     planner=RoutePlanner(poles, load_warm_places(), buildings),
     buildings=buildings,
     scenery=load_market_scenery(),
+    zones=load_zones(),
 )
 scenarios = ScenarioSource(poles)
 WEATHER_MODE_ENV = "YOVAHTI_WEATHER_MODE"
@@ -52,6 +55,7 @@ log = logging.getLogger(__name__)
 last_live: tuple[Weather, datetime] | None = None  # the last valid FMI reading, kept through failures and mode changes
 poller: asyncio.Task | None = None  # polls FMI while in live mode; None in fixed mode
 last_forecast: list[ForecastStep] = []  # the last FMI forecast with any hours, kept through failures and mode changes
+last_forecast_fetched_at: datetime | None = None  # real time of the fetch that gave last_forecast
 forecast_poller: asyncio.Task | None = None  # fetches the forecast hourly while in live mode; None in fixed mode
 
 
@@ -87,7 +91,7 @@ def fetch_fmi_forecast() -> str:
 
 async def poll_fmi_forecast() -> None:
     """Ask FMI for its forecast once and keep it. A failed request or a forecast with no hours keeps the last one."""
-    global last_forecast
+    global last_forecast, last_forecast_fetched_at
     try:
         text = await asyncio.to_thread(fetch_fmi_forecast)
     except Exception as error:
@@ -97,7 +101,7 @@ async def poll_fmi_forecast() -> None:
     if not forecast:
         log.warning("FMI forecast reply had no valid hours, keeping the last forecast")
         return
-    last_forecast = forecast
+    last_forecast, last_forecast_fetched_at = forecast, datetime.now(UTC)
 
 
 async def poll_fmi_forever() -> None:
@@ -263,13 +267,39 @@ async def get_warm_places() -> dict:
     return json.loads(WARM_PLACES_FILE.read_text(encoding="utf-8"))
 
 
+NO_FORECAST = "No forecast: it comes from FMI in live weather mode, and none has been fetched yet"
+
+
+def _forecast_steps() -> list[ForecastStep]:
+    """The forecast to answer with; 404 in fixed weather mode or before the first one arrives."""
+    if engine.weather_mode is not WeatherMode.LIVE or not last_forecast:
+        raise HTTPException(404, NO_FORECAST)
+    return last_forecast
+
+
 @app.get("/api/cold-map")
-async def get_cold_map() -> ColdMapGrid:
-    """The Cold Map as a grid, for the viewer's overlay. Reload it only when `version` changes."""
+async def get_cold_map(at: datetime | None = None) -> ColdMapGrid:
+    """The Cold Map as a grid, for the viewer's overlay. Reload it only when `version` changes.
+
+    With `at`, the Cold Map for the forecast hour within half an hour of that time instead.
+    """
+    if at is not None:
+        if at.tzinfo is None:
+            raise HTTPException(422, "Give `at` with a time zone, for example 2026-12-16T18:00:00Z")
+        grid = engine.forecast_cold_map_grid(_forecast_steps(), clock.now(), at)
+        if grid is None:
+            raise HTTPException(404, f"No forecast hour within half an hour of {at.isoformat()}")
+        return grid
     grid = engine.cold_map_grid()
     if grid is None:
         raise HTTPException(404, "There is no Cold Map without Poles")
     return grid
+
+
+@app.get("/api/cold-map/forecast")
+async def get_cold_map_forecast(hours: int = Query(DEFAULT_HOURS, ge=1, le=MAX_HOURS)) -> ColdMapForecast:
+    """When the square turns dangerous in the coming hours, square-wide and per zone."""
+    return engine.cold_map_forecast(_forecast_steps(), clock.now(), hours, last_forecast_fetched_at)
 
 
 @app.get("/api/layout")

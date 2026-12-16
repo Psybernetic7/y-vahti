@@ -1,0 +1,51 @@
+{
+  "source": "FMI edited point forecast, place=tampere, hourly",
+  "fetched_at": "2026-12-16T18:05:12Z",
+  "computed_at": "2026-12-16T18:20:00Z",
+  "seam_c": -0.3,
+  "assumptions": {
+    "confirmed": false,
+    "patrol_response_min": 8,
+    "temp_offset_c": -0.4,
+    "wind_ratio": 1,
+    "bands": [
+      { "lowest_wind_chill_c": 0, "patrol_alert_cap_min": 10, "target_to_reach_min": 20, "response_needed_min": 10 },
+      { "lowest_wind_chill_c": -10, "patrol_alert_cap_min": 8, "target_to_reach_min": 17, "response_needed_min": 9 },
+      { "lowest_wind_chill_c": -20, "patrol_alert_cap_min": 6, "target_to_reach_min": 14, "response_needed_min": 8 },
+      { "lowest_wind_chill_c": -28, "patrol_alert_cap_min": 5, "target_to_reach_min": 12, "response_needed_min": 7 },
+      { "lowest_wind_chill_c": null, "patrol_alert_cap_min": 4, "target_to_reach_min": 10, "response_needed_min": 6 }
+    ]
+  },
+  "first_flagged_at": "2026-12-16T19:00:00Z",
+  "hours": [
+    {
+      "time": "2026-12-16T18:00:00Z",
+      "weather": { "temp_c": -14.1, "wind_ms": 6.2, "wind_dir_deg": 200 },
+      "worst_wind_chill_c": -19.6,
+      "median_wind_chill_c": -17.2,
+      "band": 2,
+      "response_needed_min": 8,
+      "flagged": false
+    },
+    {
+      "time": "2026-12-16T19:00:00Z",
+      "weather": { "temp_c": -15.3, "wind_ms": 7.0, "wind_dir_deg": 210 },
+      "worst_wind_chill_c": -22.0,
+      "median_wind_chill_c": -18.9,
+      "band": 3,
+      "response_needed_min": 7,
+      "flagged": true
+    }
+  ],
+  "zones": [
+    {
+      "zone_id": "zone_tent",
+      "name": "Tents and north gate",
+      "first_flagged_at": "2026-12-16T19:00:00Z",
+      "hours": [
+        { "time": "2026-12-16T18:00:00Z", "worst_wind_chill_c": -19.6, "band": 2, "response_needed_min": 8, "flagged": false },
+        { "time": "2026-12-16T19:00:00Z", "worst_wind_chill_c": -21.2, "band": 3, "response_needed_min": 7, "flagged": true }
+      ]
+    }
+  ]
+}

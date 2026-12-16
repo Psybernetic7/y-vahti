@@ -266,6 +266,77 @@ class ColdMapGrid(Contract):
     )
 
 
+# --- G. backend -> frontend: GET /api/cold-map/forecast ------------------------
+
+
+class AlarmBand(Contract):
+    """One wind chill band of the alarm rule. Placeholders until security confirms real response times."""
+
+    lowest_wind_chill_c: float | None = Field(
+        description="The band holds wind chills from this value up to the next milder band's; null: no lower limit"
+    )
+    patrol_alert_cap_min: float = Field(ge=0, description="Patrol Alert at the latest this long after someone is down")
+    target_to_reach_min: float = Field(ge=0, description="Reach the person within this long")
+    response_needed_min: float = Field(description="target_to_reach_min minus patrol_alert_cap_min")
+
+
+class ForecastAssumptions(Contract):
+    """The settings the forecast rests on. Show them as assumed while `confirmed` is false."""
+
+    confirmed: bool = Field(description="False while these are placeholders, not confirmed by the market's security")
+    patrol_response_min: float = Field(ge=0, description="How fast a patrol is assumed to reach a spot")
+    temp_offset_c: float = Field(description="Added to the forecast temperature: city centre minus Siilinkari")
+    wind_ratio: float = Field(ge=0, description="The forecast wind speed is multiplied by this")
+    bands: list[AlarmBand] = Field(description="Mildest band first")
+
+
+class ForecastHour(Contract):
+    """The whole square in one forecast hour."""
+
+    time: AwareDatetime
+    weather: AmbientWeather = Field(
+        description="The forecast Ambient Weather after the seam, the temperature offset and the wind ratio"
+    )
+    worst_wind_chill_c: float = Field(description="The coldest open cell of the Cold Map that hour")
+    median_wind_chill_c: float = Field(description="The wind chill at the median shelter over the open cells")
+    band: int = Field(ge=0, description="Index into assumptions.bands, from the worst wind chill")
+    response_needed_min: float = Field(description="How fast a patrol must be able to reach the square that hour")
+    flagged: bool = Field(description="response_needed_min is below assumptions.patrol_response_min")
+
+
+class ZoneHour(Contract):
+    """One zone in one forecast hour. The values are null when the zone has no open cell on the Cold Map."""
+
+    time: AwareDatetime
+    worst_wind_chill_c: float | None = None
+    band: int | None = Field(default=None, ge=0, description="Index into assumptions.bands")
+    response_needed_min: float | None = None
+    flagged: bool
+
+
+class ZoneForecast(Contract):
+    zone_id: str = Field(min_length=1, examples=["zone_tent"])
+    name: str = Field(examples=["Tents and north gate"])
+    first_flagged_at: AwareDatetime | None = Field(description="The first flagged hour; null if none is")
+    hours: list[ZoneHour]
+
+
+class ColdMapForecast(Contract):
+    """Message G: when the square turns dangerous in the coming hours, square-wide and per zone. An estimate."""
+
+    source: str = Field(examples=["FMI edited point forecast, place=tampere, hourly"])
+    fetched_at: AwareDatetime | None = Field(description="When the backend last fetched the forecast")
+    computed_at: AwareDatetime = Field(description="The engine clock time the forecast was worked out for")
+    seam_c: float | None = Field(
+        description="Observed minus forecast temperature at computed_at, added to the forecast and fading out "
+        "over 6 hours; null without a live observation from the last hour"
+    )
+    assumptions: ForecastAssumptions
+    first_flagged_at: AwareDatetime | None = Field(description="The first flagged hour of the square; null if none")
+    hours: list[ForecastHour] = Field(description="Hourly, from the hour nearest computed_at")
+    zones: list[ZoneForecast] = Field(description="Empty when there are no zones")
+
+
 CONTRACTS: dict[str, type[Contract]] = {
     "sensor-event": SensorEvent,
     "live-state": LiveState,
@@ -275,4 +346,5 @@ CONTRACTS: dict[str, type[Contract]] = {
     "demo-weather": DemoWeather,
     "site-layout": SiteLayout,
     "cold-map": ColdMapGrid,
+    "cold-map-forecast": ColdMapForecast,
 }

@@ -16,6 +16,7 @@ from pyproj import Transformer
 from yovahti.coldmap import BUILDING_HEIGHT_M, CELL_M, ColdMap, Obstacle, stall_obstacle, wind_dir_moved
 from yovahti.contracts import (
     AmbientWeather,
+    ColdMapForecast,
     ColdMapGrid,
     Concern,
     GuidedRoute,
@@ -32,10 +33,20 @@ from yovahti.contracts import (
     VoicePrompt,
     WeatherMode,
 )
+from yovahti.forecast import (
+    DEFAULT_HOURS,
+    ShelterCache,
+    Zone,
+    corrected,
+    forecast,
+    forecast_step_at,
+    seam_c,
+    steps_ahead,
+)
 from yovahti.poles import Pole, nearest_pole
 from yovahti.routing import Building, Route, RoutePlanner
 from yovahti.warm_places import WarmPlace, is_open
-from yovahti.weather import Weather, wind_chill_c
+from yovahti.weather import ForecastStep, Weather, wind_chill_c
 
 _to_3067 = Transformer.from_crs(4326, 3067, always_xy=True)
 
@@ -107,6 +118,7 @@ class Engine:
         planner: RoutePlanner | None = None,
         buildings: list[Building] | None = None,
         scenery: list[Obstacle] | None = None,
+        zones: list[Zone] | None = None,
     ):
         self.weather = weather
         self.weather_mode = WeatherMode.FIXED
@@ -124,6 +136,8 @@ class Engine:
         self.cold_map: ColdMap | None = None
         self.cold_map_version = 0
         self._rebuild_cold_map()
+        self.zones = zones or []  # for the forecast; without any it is square-wide only
+        self._shelter_cache = ShelterCache(self._bounds(), self._buildings, self.zones)  # the forecast's own maps
 
     def reset(self) -> None:
         """Forget every Track (the demo's Reset button)."""
@@ -145,18 +159,25 @@ class Engine:
         """The stalls in the current site layout; they shelter the wind like buildings do."""
         self._stalls = [stall_obstacle(s) for s in stalls]
         self._rebuild_cold_map()
+        self._shelter_cache = ShelterCache(self._bounds(), self._buildings + self._stalls, self.zones)
 
     def _rebuild_cold_map(self) -> None:
         """Shelter factors from the obstacles and the wind direction. Without Poles there is no grid."""
-        if self.poles:
-            bounds = (
-                min(p.e for p in self.poles),
-                min(p.n for p in self.poles),
-                max(p.e for p in self.poles),
-                max(p.n for p in self.poles),
-            )
+        bounds = self._bounds()
+        if bounds is not None:
             self.cold_map = ColdMap(bounds, self._buildings + self._stalls, self.weather.wind_dir_deg)
         self.cold_map_version += 1
+
+    def _bounds(self) -> tuple[float, float, float, float] | None:
+        """The Poles' bounding box, which the Cold Map grid covers with a margin; None without Poles."""
+        if not self.poles:
+            return None
+        return (
+            min(p.e for p in self.poles),
+            min(p.n for p in self.poles),
+            max(p.e for p in self.poles),
+            max(p.n for p in self.poles),
+        )
 
     def cold_map_grid(self) -> ColdMapGrid | None:
         """The Cold Map for the viewer; None without Poles, since there is no grid then."""
@@ -174,6 +195,45 @@ class Engine:
             version=self.cold_map_version,
             weather=AmbientWeather(
                 temp_c=self.weather.temp_c, wind_ms=self.weather.wind_ms, wind_dir_deg=self.weather.wind_dir_deg % 360
+            ),
+        )
+
+    def _observed(self) -> tuple[Weather, datetime] | None:
+        """The live observation and its time, for the forecast's seam; None in fixed mode."""
+        if self.weather_mode is WeatherMode.LIVE and self.weather_observed_at is not None:
+            return self.weather, self.weather_observed_at
+        return None
+
+    def cold_map_forecast(
+        self,
+        steps: list[ForecastStep],
+        now: datetime,
+        hours: int = DEFAULT_HOURS,
+        fetched_at: datetime | None = None,
+    ) -> ColdMapForecast:
+        """The Cold Map forecast from the caller's forecast hours. It never touches the live Cold Map."""
+        return forecast(steps, self._shelter_cache, now, hours, self._observed(), fetched_at)
+
+    def forecast_cold_map_grid(self, steps: list[ForecastStep], now: datetime, at: datetime) -> ColdMapGrid | None:
+        """The Cold Map for the forecast hour at `at`, in the live grid's shape; None without Poles or that hour."""
+        step = forecast_step_at(steps_ahead(steps, now), at)
+        if step is None:
+            return None
+        weather = corrected(step, seam_c(steps, self._observed(), now), now)
+        cold_map = self._shelter_cache.shelter(weather.wind_dir_deg).cold_map
+        if cold_map is None:
+            return None
+        return ColdMapGrid(
+            crs="EPSG:3067",
+            origin_e_m=cold_map.origin[0],
+            origin_n_m=cold_map.origin[1],
+            cell_size_m=CELL_M,
+            rows=cold_map.rows,
+            cols=cold_map.cols,
+            wind_chill_c=cold_map.wind_chill_values(weather),
+            version=self.cold_map_version,
+            weather=AmbientWeather(
+                temp_c=round(weather.temp_c, 1), wind_ms=round(weather.wind_ms, 1), wind_dir_deg=weather.wind_dir_deg
             ),
         )
 
