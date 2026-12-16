@@ -35,8 +35,14 @@ def check_layout(layout: SiteLayout, poles: list[Pole]) -> None:
             raise ValueError(f"{unit.unit_id}: mount_id {unit.mount_id} is not a Pole, a stall in this layout, or a market gate or fence")
 
 
+def market_layout(path: Path = MARKET_FILE) -> SiteLayout:
+    """The Christmas market's stalls with no Sensor Units: what the square looks like before anyone edits it."""
+    return SiteLayout(stalls=json.loads(path.read_text(encoding="utf-8"))["stalls"])
+
+
 def load_layout(path: Path, poles: list[Pole]) -> SiteLayout:
-    """The saved layout, or an empty one if there is none or it can't be used."""
+    """The saved layout, or the market's stalls if there is none or it can't be used. Starting from the
+    stalls means the Cold Map has their shelter even before the viewer has opened and saved a layout."""
     try:
         layout = SiteLayout.model_validate_json(path.read_bytes())
         check_layout(layout, poles)
@@ -45,7 +51,7 @@ def load_layout(path: Path, poles: list[Pole]) -> SiteLayout:
         pass
     except (OSError, ValueError) as error:
         logging.getLogger(__name__).warning("Ignoring unusable %s: %s", path, error)
-    return SiteLayout()
+    return market_layout()
 
 
 def save_layout(layout: SiteLayout, path: Path) -> None:

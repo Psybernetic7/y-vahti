@@ -11,7 +11,7 @@ from pyproj import Transformer
 from yovahti.app import app
 from yovahti.contracts import Posture, ScenarioName, SensorUnit, SiteLayout
 from yovahti.export_schemas import SCHEMAS_DIR
-from yovahti.layout import load_layout
+from yovahti.layout import MARKET_FILE, load_layout
 from yovahti.poles import load_poles, nearest_pole
 from yovahti.scenarios import Actor, ScenarioSource
 
@@ -20,6 +20,8 @@ _to_wgs = Transformer.from_crs(3067, 4326, always_xy=True)
 POLES = load_poles()
 POLE = next(p for p in POLES if p.pole_id == "POLE_32")
 EXAMPLE = json.loads((SCHEMAS_DIR / "examples" / "site-layout.json").read_text(encoding="utf-8"))
+MARKET_LAYOUT = SiteLayout(stalls=json.loads(MARKET_FILE.read_text(encoding="utf-8"))["stalls"]).model_dump(mode="json")
+_to_tm = Transformer.from_crs(4326, 3067, always_xy=True)
 
 
 class NoJitter:
@@ -95,7 +97,7 @@ def test_a_stall_mounted_unit_reports_through_the_nearest_pole():
 
 def test_layout_round_trip_survives_a_restart(layout_file):
     with TestClient(app) as client:
-        assert client.get("/api/layout").json() == {"stalls": [], "sensor_units": []}
+        assert client.get("/api/layout").json() == MARKET_LAYOUT
         saved = client.put("/api/layout", json=EXAMPLE)
         assert saved.status_code == 200
         assert saved.json() == client.get("/api/layout").json() == SiteLayout(**EXAMPLE).model_dump(mode="json")
@@ -131,4 +133,17 @@ def test_a_corrupt_file_does_not_stop_the_backend(layout_file, content):
     layout_file.parent.mkdir()
     layout_file.write_bytes(content)
     with TestClient(app) as client:
-        assert client.get("/api/layout").json() == {"stalls": [], "sensor_units": []}
+        assert client.get("/api/layout").json() == MARKET_LAYOUT
+
+
+def test_without_a_saved_layout_the_market_stalls_shelter_the_cold_map(layout_file):
+    """The backend must not wait for the viewer to send the stalls, or the Cold Map has no stall shelter."""
+    assert not layout_file.exists()
+    stall = MARKET_LAYOUT["stalls"][0]
+    e, n = _to_tm.transform(stall["lon"], stall["lat"])
+    with TestClient(app) as client:
+        assert client.get("/api/layout").json() == MARKET_LAYOUT
+        grid = client.get("/api/cold-map").json()
+    col = int((e - grid["origin_e_m"]) // grid["cell_size_m"])
+    row = int((n - grid["origin_n_m"]) // grid["cell_size_m"])
+    assert grid["wind_chill_c"][row * grid["cols"] + col] is None  # inside the stall
