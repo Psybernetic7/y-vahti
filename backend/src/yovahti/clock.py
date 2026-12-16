@@ -35,5 +35,10 @@ class ScaledClock:
         self._origin_wall = monotonic()
         self._speed = speed
 
+    def set_time(self, target: datetime) -> None:
+        """Jump engine time to `target` without changing speed (the Time-of-Day ruler)."""
+        self._origin_engine = target
+        self._origin_wall = monotonic()
+
     def now(self) -> datetime:
         return self._origin_engine + timedelta(seconds=(monotonic() - self._origin_wall) * self._speed)

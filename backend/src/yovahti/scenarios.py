@@ -9,7 +9,7 @@ import math
 import random
 import secrets
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from pyproj import Transformer
@@ -103,6 +103,45 @@ class Actor:
     rng: random.Random
 
 
+@dataclass
+class InteractiveActor:
+    """A person spawned directly on the square who either follows the lit Guided Route or collapses in place."""
+
+    actor_id: str
+    e: float
+    n: float
+    mode: str  # "guided" or "collapsed"
+    start: datetime
+    rng: random.Random
+    waypoints: list[tuple[float, float]] = field(default_factory=list)
+    dest_name: str | None = None
+    dest_en: tuple[float, float] | None = None
+    track_id: str | None = None
+    arrived: bool = False
+    _last_t: datetime | None = None
+    _circle_phase: float = 0.0
+
+
+def _trim_passed_waypoints(pos: tuple[float, float], pts: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """Drop leading waypoints the walker is already at or past so they never turn backwards."""
+    out = list(pts)
+    while len(out) >= 2:
+        p0, p1 = out[0], out[1]
+        d0 = math.hypot(p0[0] - pos[0], p0[1] - pos[1])
+        if d0 <= 6.0:
+            out.pop(0)
+            continue
+        seg_x, seg_y = p1[0] - p0[0], p1[1] - p0[1]
+        seg_len2 = seg_x * seg_x + seg_y * seg_y
+        if seg_len2 > 1e-6:
+            proj = ((pos[0] - p0[0]) * seg_x + (pos[1] - p0[1]) * seg_y) / seg_len2
+            if proj > 0.15:
+                out.pop(0)
+                continue
+        break
+    return out
+
+
 class ScenarioSource:
     def __init__(self, poles: list[Pole], sensor_range_m: float = 25.0, cadence_s: float = 1.0) -> None:
         self.poles = poles
@@ -110,6 +149,9 @@ class ScenarioSource:
         self.sensor_range_m = sensor_range_m
         self.cadence = timedelta(seconds=cadence_s)
         self.actors: dict[str, Actor] = {}
+        self.interactive: dict[str, InteractiveActor] = {}
+        self.arrived_track_ids: list[str] = []
+        self.arrived_positions: list[tuple[float, float]] = []
         self._cursor: datetime | None = None
 
     def start(self, name: ScenarioName, now: datetime) -> list[str]:
@@ -121,8 +163,122 @@ class ScenarioSource:
             ids.append(actor_id)
         return ids
 
+    def spawn_interactive(self, lon: float, lat: float, mode: str, now: datetime) -> str:
+        """Spawn an interactive person at (lon, lat) who either follows Guided Routes or lies collapsed."""
+        e, n = _to_wgs.transform(lon, lat, direction=TransformDirection.INVERSE)
+        actor_id = f"live_{secrets.token_hex(2)}"
+        self.interactive[actor_id] = InteractiveActor(
+            actor_id=actor_id,
+            e=e,
+            n=n,
+            mode=mode,
+            start=now,
+            rng=random.Random(actor_id),
+            _last_t=now,
+        )
+        return actor_id
+
+    def collapse_near(self, lon: float, lat: float, track_id: str | None = None) -> bool:
+        """Turn the matching or nearest interactive walker into a collapsed person right where they stand."""
+        if not self.interactive:
+            return False
+        if track_id:
+            for actor in self.interactive.values():
+                if actor.track_id == track_id:
+                    actor.mode = "collapsed"
+                    actor.waypoints.clear()
+                    actor.dest_name = None
+                    actor.dest_en = None
+                    return True
+        e, n = _to_wgs.transform(lon, lat, direction=TransformDirection.INVERSE)
+        nearest = min(self.interactive.values(), key=lambda a: math.hypot(a.e - e, a.n - n))
+        nearest.mode = "collapsed"
+        nearest.waypoints.clear()
+        nearest.dest_name = None
+        nearest.dest_en = None
+        return True
+
+    def remove_near(self, lon: float, lat: float, track_id: str | None = None) -> bool:
+        """Remove an interactive or scripted actor after police/patrol pickup."""
+        removed = False
+        if track_id:
+            for aid, actor in list(self.interactive.items()):
+                if actor.track_id == track_id:
+                    del self.interactive[aid]
+                    removed = True
+        e, n = _to_wgs.transform(lon, lat, direction=TransformDirection.INVERSE)
+        if not removed and self.interactive:
+            nearest = min(self.interactive.values(), key=lambda a: math.hypot(a.e - e, a.n - n))
+            if math.hypot(nearest.e - e, nearest.n - n) <= 15.0:
+                del self.interactive[nearest.actor_id]
+                removed = True
+        if not removed and self.actors and self._cursor is not None:
+            for aid, sactor in list(self.actors.items()):
+                elapsed = (self._cursor - sactor.start).total_seconds()
+                if elapsed < 0:
+                    continue
+                reading = sactor.script(elapsed)
+                if reading is not None and math.hypot(reading[0] - e, reading[1] - n) <= 15.0:
+                    del self.actors[aid]
+                    removed = True
+                    break
+        return removed
+
+    def sync_routes(
+        self,
+        routes: list[tuple[str, float, float, str, tuple[float, float], list[tuple[float, float]]]],
+    ) -> None:
+        """Hand active Guided Route waypoints (EPSG:3067) to interactive guided walkers without resetting progress."""
+        for actor in self.interactive.values():
+            if actor.mode != "guided":
+                continue
+            matched: tuple[str, float, float, str, tuple[float, float], list[tuple[float, float]]] | None = None
+            if actor.track_id is not None:
+                for entry in routes:
+                    if entry[0] == actor.track_id:
+                        matched = entry
+                        break
+            if matched is None:
+                best_d = 22.0
+                for entry in routes:
+                    d = math.hypot(actor.e - entry[1], actor.n - entry[2])
+                    if d < best_d:
+                        best_d = d
+                        matched = entry
+            if matched is None:
+                continue
+            tid, _te, _tn, place_name, dest_en, pts = matched
+            actor.track_id = tid
+            # Only rebuild waypoints on first assignment or when the destination Warm Place changes (e.g. time scrub).
+            if actor.dest_name != place_name or not actor.waypoints:
+                actor.dest_name = place_name
+                actor.dest_en = dest_en
+                actor.waypoints = _trim_passed_waypoints((actor.e, actor.n), pts)
+
+    def pop_arrived(self) -> tuple[list[str], list[tuple[float, float]]]:
+        """Return and clear track IDs and positions of guided walkers who reached their Warm Place."""
+        ids = list(self.arrived_track_ids)
+        pos = list(self.arrived_positions)
+        self.arrived_track_ids.clear()
+        self.arrived_positions.clear()
+        return ids, pos
+
+    def shift_time(self, delta: timedelta) -> None:
+        """Keep active scenarios and interactive walkers aligned when the demo Time-of-Day ruler jumps."""
+        if self._cursor is not None:
+            self._cursor += delta
+        for actor in self.actors.values():
+            actor.start += delta
+        for actor in self.interactive.values():
+            actor.start += delta
+            if actor._last_t is not None:
+                actor._last_t += delta
+
     def reset(self) -> None:
         self.actors.clear()
+        self.interactive.clear()
+        self.arrived_track_ids.clear()
+        self.arrived_positions.clear()
 
     def events_until(self, now: datetime) -> list[tuple[datetime, SensorEvent]]:
         """Sensor events at a steady cadence from the last call up to `now`, so a sped-up clock
@@ -151,6 +307,76 @@ class ScenarioSource:
             sensor = self._seen_by(e, n, lon, lat)
             if sensor is None:  # blind spot: nobody sees them
                 continue
+            by_sensor.setdefault(sensor, []).append(
+                Detection(
+                    sensor_track_id=f"{sensor[1]}:{actor.actor_id[-4:]}",
+                    lon=lon,
+                    lat=lat,
+                    posture=posture,
+                    motion_level=min(max(motion + actor.rng.gauss(0, 0.02), 0.0), 1.0),
+                    breathing_bpm=bpm,
+                )
+            )
+        # Interactive spawned people (guided walkers & collapsed people)
+        for actor in list(self.interactive.values()):
+            dt = 1.0 if actor._last_t is None else max(0.0, min(5.0, (t - actor._last_t).total_seconds()))
+            actor._last_t = t
+            if actor.mode == "collapsed":
+                posture, motion, bpm = Posture.LYING, 0.02, 10.0
+            else:
+                posture, motion, bpm = Posture.WALKING, 0.55, 17.0
+                if actor.waypoints:
+                    # Walk cleanly pole-to-pole toward the open Warm Place without ever getting reset backwards
+                    step = 1.65 * dt
+                    while step > 0 and actor.waypoints:
+                        wx, wy = actor.waypoints[0]
+                        d = math.hypot(wx - actor.e, wy - actor.n)
+                        if d <= max(step, 2.0):
+                            actor.e, actor.n = wx, wy
+                            step = max(0.0, step - d)
+                            actor.waypoints.pop(0)
+                        else:
+                            actor.e += (wx - actor.e) / d * step
+                            actor.n += (wy - actor.n) / d * step
+                            step = 0.0
+                elif actor.dest_en is not None:
+                    # Walk the final metres straight into the Warm Place entrance
+                    dx, dy = actor.dest_en[0] - actor.e, actor.dest_en[1] - actor.n
+                    d = math.hypot(dx, dy)
+                    step = 1.65 * dt
+                    if d <= max(step, 4.5):
+                        actor.e, actor.n = actor.dest_en
+                    else:
+                        actor.e += dx / d * step
+                        actor.n += dy / d * step
+                else:
+                    # Brief disoriented loop only before a Guided Route is assigned
+                    actor._circle_phase += 0.38 * dt
+                    actor.e += math.cos(actor._circle_phase) * 1.35 * dt
+                    actor.n += math.sin(actor._circle_phase) * 1.35 * dt
+
+                # Arrived at the Warm Place door: step inside and disappear cleanly!
+                if (
+                    actor.dest_en is not None
+                    and math.hypot(actor.dest_en[0] - actor.e, actor.dest_en[1] - actor.n) <= 4.5
+                ):
+                    actor.arrived = True
+                    if actor.track_id:
+                        self.arrived_track_ids.append(actor.track_id)
+                    self.arrived_positions.append((actor.e, actor.n))
+                    del self.interactive[actor.actor_id]
+                    continue
+
+            e = actor.e + actor.rng.gauss(0, 0.08)
+            n = actor.n + actor.rng.gauss(0, 0.08)
+            lon, lat = _to_wgs.transform(e, n)
+            sensor = self._seen_by(e, n, lon, lat)
+            if sensor is None:
+                # Keep continuous tracking for interactive demo actors across wide pole gaps & the final leg to the door
+                pole = nearest_pole(self.poles, e, n)
+                if pole is None:
+                    continue
+                sensor = (pole.pole_id, pole.pole_id)
             by_sensor.setdefault(sensor, []).append(
                 Detection(
                     sensor_track_id=f"{sensor[1]}:{actor.actor_id[-4:]}",

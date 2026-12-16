@@ -7,7 +7,7 @@ import type { Lights } from './lights';
 import type { Twin } from './twin';
 import { landZ } from './terrain';
 
-const AMBER = new THREE.Color(0xffb454);
+const BEACON_RED = new THREE.Color(0xff2442);
 const GAP_M = 3.5; // between the chevrons of the trail
 const MAX_CHEVRONS = 400;
 const MAX_BUSINESSES = 40; // labels at once, the nearest to the middle of the view
@@ -55,6 +55,17 @@ export class Places {
     this.trail.renderOrder = 11;
     twin.local.add(this.trail);
     twin.onFrame((_, t) => this.animate(t));
+  }
+
+  /** Count how many Warm Places are open at a given Date (used by the Horizon Time-of-Day ruler). */
+  openCountAt(date: Date): number {
+    let count = 0;
+    for (const p of this.places) {
+      if (p.shut) continue;
+      const { open } = openingNow(p.hours, date);
+      if (open === true) count++;
+    }
+    return count;
   }
 
   /** Writes on each label what kind of place it is and whether it is open at the time the viewer shows. */
@@ -131,7 +142,7 @@ export class Places {
     this.steps.forEach((s, i) => {
       // A soft wave walks towards the Warm Place, once a second at most
       const wave = Math.max(0, Math.cos(2 * Math.PI * (s / 30 - t * 0.6))) ** 3;
-      this.trail.setColorAt(i, c.copy(AMBER).multiplyScalar(0.18 + 0.82 * wave));
+      this.trail.setColorAt(i, c.copy(BEACON_RED).multiplyScalar(0.2 + 0.8 * wave));
     });
     if (this.steps.length) this.trail.instanceColor!.needsUpdate = true;
     for (const p of this.places) {

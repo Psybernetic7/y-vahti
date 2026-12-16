@@ -3,120 +3,235 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Yövahti</title>
+    <title>Yövahti — Keskustori Digital Twin</title>
     <link rel="icon" href="data:," />
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
     <canvas id="scene" aria-label="3D view of Keskustori"></canvas>
 
-    <header class="panel" id="status">
-      <h1>Yövahti</h1>
+    <!-- TOP-CENTER: WHISPER TELEMETRY STRIP -->
+    <header class="horizon-pill" id="status">
+      <div class="brand">
+        <span class="beacon-dot" id="conn-dot"></span>
+        <h1>Yövahti<span class="accent">.</span></h1>
+      </div>
       <dl id="weather"></dl>
       <p id="connection" role="status">Connecting…</p>
     </header>
 
-    <section class="panel" id="incidents" aria-label="Incidents" aria-live="polite"></section>
-
-    <div id="top-middle">
-      <section class="panel" id="ice" aria-label="Ice" aria-live="polite" hidden>
-        <p id="ice-line"></p>
-        <p id="ice-sources"></p>
-      </section>
-      <section id="ice-notice" aria-label="Regional ice notice" aria-live="polite" hidden>
-        <p id="ice-notice-line"></p>
-        <details id="ice-notice-more"><summary>Sources</summary><p id="ice-notice-sources"></p></details>
-      </section>
-      <section class="panel" id="notices" aria-label="Patrol notices" aria-live="polite" hidden>
-        <h2>Patrol notices</h2>
-        <p id="notices-next"></p>
-        <ol id="notices-list" aria-label="Sent, newest first"></ol>
-        <p id="notices-assumed"></p>
-      </section>
-      <section class="panel" id="coming-up" aria-label="Coming up" hidden>
-        <h2>Coming up</h2>
-        <p id="coming-scenario" class="scenario" hidden>Scenario, not a real forecast</p>
-        <ol id="coming-timeline" aria-label="The square, hour by hour: worst wind chill"></ol>
-        <p id="coming-square"></p>
-        <p id="coming-zones-note">Zones go by their typical spot; the square line above by its most exposed spot.</p>
-        <ul id="coming-zones" aria-label="Zones"></ul>
-        <p class="estimate" id="coming-estimate">Forecast: FMI and our shelter model, calibrated on one week. Estimate.</p>
-        <ul id="coming-assumed" aria-label="Assumptions"></ul>
-        <p id="coming-fetched"></p>
-      </section>
+    <!-- ACTIVE SPAWN MODE CURSOR BANNER -->
+    <div id="spawn-banner" hidden>
+      <span class="beacon-dot"></span>
+      <span id="spawn-banner-text">Click anywhere on Keskustori to spawn</span>
+      <button id="spawn-cancel" type="button">Esc</button>
     </div>
 
-    <section class="panel" id="view" aria-label="View">
-      <label><input type="checkbox" id="show-scan" checked /> Scan</label>
-      <label><input type="checkbox" id="show-tiles" checked /> City buildings</label>
-      <label><input type="checkbox" id="show-poles" checked /> Poles</label>
-      <label><input type="checkbox" id="show-cold-map" /> Cold Map</label>
-      <div id="cold-key" hidden>
-        <div id="cold-key-bar"></div>
-        <div class="ends"><span id="cold-key-lo"></span><span id="cold-key-hi"></span></div>
-        <p id="cold-key-note"></p>
-        <p id="cold-key-scenario" class="scenario" hidden>Scenario, not a real forecast</p>
-        <div id="forecast-box">
-          <label><input type="checkbox" id="show-forecast" /> Forecast</label>
-          <label class="slider" id="forecast-slider" hidden><span id="forecast-time">Now</span><input type="range" id="forecast-step" min="0" max="12" step="1" value="0" aria-label="Forecast hour" /></label>
-          <p id="forecast-note" role="status"></p>
+    <!-- LEFT EDGE: FLUSH ARCHITECTURAL INSTRUMENT RAIL -->
+    <aside id="blade-dock" aria-label="Instrument controls">
+      <!-- BLADE 1: LAYERS -->
+      <div class="blade" data-blade="layers">
+        <button class="blade-tab" type="button" aria-expanded="false">
+          <span class="blade-num">01</span>
+          <span>Layers</span>
+        </button>
+        <section class="blade-drawer" id="view" aria-label="View">
+          <div class="drawer-head">
+            <span>View &amp; layers</span>
+            <span id="fps"></span>
+          </div>
+          <div class="toggle-grid">
+            <label class="switch-row"><span>3D Scan</span><input type="checkbox" id="show-scan" checked /></label>
+            <label class="switch-row"><span>Buildings</span><input type="checkbox" id="show-tiles" checked /></label>
+            <label class="switch-row"><span>Poles &amp; Collars</span><input type="checkbox" id="show-poles" checked /></label>
+            <label class="switch-row"><span>Cold Map</span><input type="checkbox" id="show-cold-map" /></label>
+          </div>
+          <div id="cold-key" hidden>
+            <div id="cold-key-bar"></div>
+            <div class="ends"><span id="cold-key-lo"></span><span id="cold-key-hi"></span></div>
+            <p id="cold-key-note"></p>
+            <p id="cold-key-scenario" class="scenario" hidden>Scenario, not a real forecast</p>
+            <div id="forecast-box">
+              <label class="switch-row"><span>12h Forecast</span><input type="checkbox" id="show-forecast" /></label>
+              <label class="slider" id="forecast-slider" hidden>
+                <span id="forecast-time">Now</span>
+                <input type="range" id="forecast-step" min="0" max="12" step="1" value="0" aria-label="Forecast hour" />
+              </label>
+              <p id="forecast-note" role="status"></p>
+            </div>
+          </div>
+          <div class="toggle-grid">
+            <label class="switch-row"><span>All Warm Places</span><input type="checkbox" id="show-places" checked /></label>
+            <label class="switch-row"><span>Other businesses</span><input type="checkbox" id="show-businesses" /></label>
+            <label class="switch-row"><span>Voice Check-in</span><input type="checkbox" id="sound" /></label>
+          </div>
+          <div class="field-row">
+            <span>Ground</span>
+            <select id="ground">
+              <option value="map">Street map</option>
+              <option value="city" selected>City of Tampere</option>
+              <option value="mapbox">Mapbox</option>
+              <option value="google">Google</option>
+            </select>
+          </div>
+          <label class="slider" hidden>Night <input type="range" id="night" min="0" max="1" step="0.01" value="0.82" /></label>
+          <p id="loading" role="status"></p>
+          <div class="credits">
+            <p class="credit">Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>, <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a></p>
+            <p class="credit">Heights © <a href="https://www.maanmittauslaitos.fi/en/opendata-licence-cc40" target="_blank" rel="noreferrer">NLS Finland</a> 12/2026</p>
+            <p class="credit" id="hours-credit" translate="no" hidden></p>
+            <p class="credit" id="city-credit" hidden>Aerial © <a href="https://www.tampere.fi/kartta" target="_blank" rel="noreferrer">City of Tampere</a></p>
+            <p class="credit" id="mapbox-credit" hidden>© <a href="https://www.mapbox.com/" target="_blank" rel="noreferrer">Mapbox</a> © <a href="https://www.maxar.com/" target="_blank" rel="noreferrer">Maxar</a></p>
+            <p class="credit" id="google-credit" hidden><span translate="no">Google Maps</span> <span id="google-copyright"></span> · <span id="google-calls"></span></p>
+          </div>
+        </section>
+      </div>
+
+      <!-- BLADE 2: SIMULATE (INTERACTIVE SPAWN + SCENARIOS) -->
+      <div class="blade" data-blade="simulate">
+        <button class="blade-tab" type="button" aria-expanded="false">
+          <span class="blade-num">02</span>
+          <span>Simulate</span>
+        </button>
+        <nav class="blade-drawer" id="demo" aria-label="Simulation controls">
+          <div class="drawer-head">
+            <span>Live simulation</span>
+            <span class="hint">Click ground</span>
+          </div>
+          <div class="spawn-actions">
+            <button id="spawn-guided" class="primary-btn" type="button">
+              Spawn guided walker
+            </button>
+            <button id="spawn-collapsed" class="danger-btn" type="button">
+              Spawn collapsed person
+            </button>
+          </div>
+          <label class="switch-row">
+            <span>Auto-call 112 if unresponsive</span>
+            <input type="checkbox" id="auto-112" />
+          </label>
+          <div class="drawer-sub">Scripted scenarios</div>
+          <div id="scenarios"></div>
+          <div class="sim-footer">
+            <div class="field-row compact">
+              <span>Clock</span>
+              <select id="speed">
+                <option value="1">1×</option>
+                <option value="10">10×</option>
+                <option value="60">60×</option>
+                <option value="300">300×</option>
+              </select>
+            </div>
+            <button id="cold-snap" type="button" title="Scripted cold-snap forecast">Cold snap</button>
+            <button id="reset" type="button">Reset</button>
+          </div>
+        </nav>
+      </div>
+
+      <!-- BLADE 3: SENSORS (POLE COLLAR PLACEMENT) -->
+      <div class="blade" data-blade="sensors">
+        <button class="blade-tab" type="button" aria-expanded="false">
+          <span class="blade-num">03</span>
+          <span>Sensors</span>
+        </button>
+        <section class="blade-drawer" id="layout" aria-label="Sensor layout">
+          <div class="drawer-head">
+            <span>Sensor units</span>
+          </div>
+          <div class="row">
+            <button id="place-unit" class="primary-btn" type="button" aria-pressed="false">Place sensor unit</button>
+          </div>
+          <p id="layout-note" role="status"></p>
+          <div id="selected" hidden>
+            <strong id="selected-name"></strong>
+            <label class="field-row compact">Range <input id="unit-range" type="number" min="1" max="100" step="1" /> m</label>
+            <div class="row">
+              <button id="turn-left" type="button">Turn left</button>
+              <button id="turn-right" type="button">Turn right</button>
+              <button id="delete-item" type="button">Delete</button>
+            </div>
+          </div>
+          <div class="row">
+            <button id="export-layout" type="button">Export layout</button>
+            <button id="clear-layout" type="button" disabled>Clear layout</button>
+          </div>
+        </section>
+      </div>
+
+      <!-- BLADE 4: INTEL (PATROL NOTICES, ICE, COMING UP) -->
+      <div class="blade" data-blade="intel">
+        <button class="blade-tab" type="button" aria-expanded="false">
+          <span class="blade-num" id="intel-badge">04</span>
+          <span>Intel</span>
+        </button>
+        <div class="blade-drawer wide" id="top-middle">
+          <div class="drawer-head">
+            <span>Patrol &amp; weather intel</span>
+          </div>
+          <p id="intel-empty" class="muted-note">No active ice warnings or patrol notices.</p>
+          <section class="intel-card" id="ice" aria-label="Ice" aria-live="polite" hidden>
+            <p id="ice-line"></p>
+            <p id="ice-sources"></p>
+          </section>
+          <section id="ice-notice" aria-label="Regional ice notice" aria-live="polite" hidden>
+            <p id="ice-notice-line"></p>
+            <details id="ice-notice-more"><summary>Sources</summary><p id="ice-notice-sources"></p></details>
+          </section>
+          <section class="intel-card" id="notices" aria-label="Patrol notices" aria-live="polite" hidden>
+            <h2>Patrol notices</h2>
+            <p id="notices-next"></p>
+            <ol id="notices-list" aria-label="Sent, newest first"></ol>
+            <p id="notices-assumed"></p>
+          </section>
+          <section class="intel-card" id="coming-up" aria-label="Coming up" hidden>
+            <h2>Coming up</h2>
+            <p id="coming-scenario" class="scenario" hidden>Scenario, not a real forecast</p>
+            <ol id="coming-timeline" aria-label="The square, hour by hour: worst wind chill"></ol>
+            <p id="coming-square"></p>
+            <p id="coming-zones-note">Zones go by their typical spot; the square line above by its most exposed spot.</p>
+            <ul id="coming-zones" aria-label="Zones"></ul>
+            <p class="estimate" id="coming-estimate">Forecast: FMI and our shelter model, calibrated on one week.</p>
+            <ul id="coming-assumed" aria-label="Assumptions"></ul>
+            <p id="coming-fetched"></p>
+          </section>
         </div>
       </div>
-      <label><input type="checkbox" id="show-places" /> All Warm Places</label>
-      <label><input type="checkbox" id="show-businesses" /> Other businesses</label>
-      <label><input type="checkbox" id="sound" /> Voice</label>
-      <label>Ground
-        <select id="ground">
-          <option value="map">Street map</option>
-          <option value="city" selected>Photo: City of Tampere</option>
-          <option value="mapbox">Photo: Mapbox</option>
-          <option value="google">Photo: Google</option>
-        </select>
-      </label>
-      <label class="slider">Night <input type="range" id="night" min="0" max="1" step="0.01" value="0.7" /></label>
-      <p id="loading" role="status"></p>
-      <p id="fps"></p>
-      <p class="credit">Map © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap</a>, <a href="https://openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a></p>
-      <p class="credit">Ground heights © <a href="https://www.maanmittauslaitos.fi/en/opendata-licence-cc40" target="_blank" rel="noreferrer">National Land Survey of Finland</a> 12/2026</p>
-      <p class="credit" id="hours-credit" translate="no" hidden></p>
-      <p class="credit" id="city-credit" hidden>Aerial photo © <a href="https://www.tampere.fi/kartta" target="_blank" rel="noreferrer">City of Tampere</a></p>
-      <p class="credit" id="mapbox-credit" hidden>© <a href="https://www.mapbox.com/" target="_blank" rel="noreferrer">Mapbox</a> © <a href="https://www.maxar.com/" target="_blank" rel="noreferrer">Maxar</a> <a href="https://apps.mapbox.com/feedback/#/23.7607/61.498/16" target="_blank" rel="noreferrer">Improve this map</a></p>
-      <p class="credit" id="google-credit" hidden><span translate="no">Google Maps</span> <span id="google-copyright"></span><br /><span id="google-calls"></span></p>
-    </section>
+    </aside>
 
-    <section class="panel" id="layout" aria-label="Layout">
-      <div class="row">
-        <button id="place-unit" type="button" aria-pressed="false">Place sensor</button>
-      </div>
-      <p id="layout-note" role="status"></p>
-      <div id="selected" hidden>
-        <strong id="selected-name"></strong>
-        <label>Range <input id="unit-range" type="number" min="1" max="100" step="1" /> m</label>
-        <div class="row">
-          <button id="turn-left" type="button">Turn left</button>
-          <button id="turn-right" type="button">Turn right</button>
-          <button id="delete-item" type="button">Delete</button>
+    <!-- RIGHT EDGE: SILENT-UNTIL-ACTIVE OPERATOR RESCUE DRAWER -->
+    <section id="incidents" aria-label="Incidents" aria-live="polite" data-empty="true"></section>
+
+    <!-- BOTTOM-CENTER: ENGRAVED HORIZON TIME-OF-DAY DECK (18:00 -> 07:00) -->
+    <div id="horizon-ruler" aria-label="Time of day scrubber">
+      <div class="ruler-top">
+        <div class="ruler-readout">
+          <strong id="ruler-clock">03:15</strong>
+          <span id="ruler-phase">Deep night</span>
         </div>
+        <span id="ruler-open-count">Checking warm places</span>
       </div>
-      <div class="row">
-        <button id="export-layout" type="button">Export layout</button>
-        <button id="clear-layout" type="button" disabled>Clear layout</button>
+      <div class="ruler-track-wrap">
+        <div class="ruler-ticks" id="ruler-ticks"></div>
+        <div class="ruler-needle" id="ruler-needle"></div>
+        <!-- 0 = 18:00, 13 = 07:00 next morning (step 0.25 = 15 min) -->
+        <input
+          type="range"
+          id="time-ruler"
+          min="0"
+          max="13"
+          step="0.25"
+          value="9.25"
+          aria-label="Simulated time of day"
+        />
       </div>
-    </section>
-
-    <nav class="panel" id="demo" aria-label="Demo controls">
-      <span id="scenarios"></span>
-      <label>Speed
-        <select id="speed">
-          <option value="1">1×</option>
-          <option value="10">10×</option>
-          <option value="60">60×</option>
-          <option value="300">300×</option>
-        </select>
-      </label>
-      <button id="cold-snap" type="button" title="A scripted cold-snap forecast for the demo, not a real one">Cold snap</button>
-      <button id="reset" type="button">Reset</button>
-    </nav>
+      <div class="ruler-hours">
+        <span>18:00</span>
+        <span>21:00</span>
+        <span>00:00</span>
+        <span>03:00</span>
+        <span>06:00</span>
+      </div>
+    </div>
 
     <div id="labels"></div>
     <script type="module" src="/src/main.ts"></script>
