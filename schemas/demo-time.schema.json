@@ -1,0 +1,22 @@
+{
+  "additionalProperties": false,
+  "description": "POST /api/demo/time: jump the engine clock to this Helsinki time of day, on the same date.",
+  "properties": {
+    "hour": {
+      "description": "Local Helsinki hour, e.g. 2.5 for 02:30",
+      "examples": [
+        3.25
+      ],
+      "exclusiveMaximum": 24,
+      "minimum": 0,
+      "title": "Hour",
+      "type": "number"
+    }
+  },
+  "required": [
+    "hour"
+  ],
+  "title": "DemoTime",
+  "type": "object",
+  "$id": "https://github.com/Psybernetic7/y-vahti/schemas/demo-time.schema.json"
+}

@@ -9,11 +9,9 @@ import urllib.request
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
-from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
-from pydantic import BaseModel
 
 from yovahti.alarm import StillSpell
 from yovahti.clock import ScaledClock
@@ -22,7 +20,10 @@ from yovahti.contracts import (
     ColdMapGrid,
     Concern,
     DemoScenario,
+    DemoSpawn,
     DemoSpeed,
+    DemoTime,
+    DemoTrack,
     DemoWeather,
     IceBanner,
     LiveState,
@@ -33,6 +34,7 @@ from yovahti.contracts import (
     ScenarioName,
     SensorEvent,
     SiteLayout,
+    SpawnMode,
     Stage,
     WeatherMode,
 )
@@ -376,20 +378,6 @@ async def demo_speed(req: DemoSpeed) -> dict[str, float]:
     return {"speed": clock.speed}
 
 
-class DemoTimeRequest(BaseModel):
-    hour: float  # 0..24 local Helsinki hour, e.g. 2.5 for 02:30
-
-
-class DemoSpawnRequest(BaseModel):
-    lon: float
-    lat: float
-    mode: Literal["guided", "collapsed"] = "guided"
-
-
-class DemoCollapseRequest(BaseModel):
-    track_id: str
-
-
 def _helsinki_tz():
     try:
         return ZoneInfo("Europe/Helsinki")
@@ -398,7 +386,7 @@ def _helsinki_tz():
 
 
 @app.post("/api/demo/time")
-async def demo_time(req: DemoTimeRequest) -> dict[str, str]:
+async def demo_time(req: DemoTime) -> dict[str, str]:
     """Set the simulated Helsinki time-of-day so Warm Places open/close and Guided Routes re-plan live."""
     tz = _helsinki_tz()
     old_now = clock.now()
@@ -432,7 +420,7 @@ async def demo_time(req: DemoTimeRequest) -> dict[str, str]:
 
 
 @app.post("/api/demo/spawn", status_code=202)
-async def demo_spawn(req: DemoSpawnRequest) -> dict[str, str]:
+async def demo_spawn(req: DemoSpawn) -> dict[str, str]:
     """Spawn an interactive person directly at a clicked spot on Keskustori."""
     now = clock.now()
     actor_id = scenarios.spawn_interactive(req.lon, req.lat, req.mode, now)
@@ -442,7 +430,7 @@ async def demo_spawn(req: DemoSpawnRequest) -> dict[str, str]:
     for trk in engine.tracks.values():
         if trk.last_seen == now and ((trk.e - actor.e) ** 2 + (trk.n - actor.n) ** 2) ** 0.5 <= 5.0:
             actor.track_id = trk.track_id
-            if req.mode == "collapsed":
+            if req.mode is SpawnMode.COLLAPSED:
                 trk.posture = Posture.LYING
                 trk.motion_level = 0.02
                 trk.concern = Concern.IMMOBILE
@@ -465,7 +453,7 @@ async def demo_spawn(req: DemoSpawnRequest) -> dict[str, str]:
 
 
 @app.post("/api/demo/collapse-track", status_code=202)
-async def demo_collapse_track(req: DemoCollapseRequest) -> dict[str, str]:
+async def demo_collapse_track(req: DemoTrack) -> dict[str, str]:
     """Turn an active Track into a collapsed/immobile emergency right where they stand."""
     trk = engine.tracks.get(req.track_id)
     if trk is None:
@@ -487,7 +475,7 @@ async def demo_collapse_track(req: DemoCollapseRequest) -> dict[str, str]:
 
 
 @app.post("/api/demo/clear-track", status_code=202)
-async def demo_clear_track(req: DemoCollapseRequest) -> dict[str, str]:
+async def demo_clear_track(req: DemoTrack) -> dict[str, str]:
     """Police/patrol have taken the person to safety: remove the Track and extinguish the locked pole beacon."""
     trk = engine.tracks.get(req.track_id)
     if trk is None:

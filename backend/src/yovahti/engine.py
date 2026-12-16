@@ -525,4 +525,4 @@ class Engine:
             return f"Checking in by voice at {t.pole_id}.{guiding}"
         if t.patrol_requested:
             return f"Patrol on the way to {t.pole_id}.{guiding}"
-        return f"Send a Patrol to {t.pole_id} (E {t.e:.0f}, N {t.n:.0f}); confirm before calling 112.{guiding}"
+        return f"Send a Patrol to {t.pole_id} (E {t.e:.0f}, N {t.n:.0f}).{guiding}"

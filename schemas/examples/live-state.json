@@ -19,7 +19,7 @@
       "local_wind_chill_c": -24.8,
       "guided_route": null,
       "patrol_requested": false,
-      "recommended_action": "Send a Patrol to east of Raatihuone; confirm before calling 112."
+      "recommended_action": "Send a Patrol to POLE_20 (E 327588, N 6822566)."
     },
     {
       "track_id": "trk_91c0",

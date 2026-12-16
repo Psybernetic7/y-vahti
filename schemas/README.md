@@ -11,6 +11,9 @@ The JSON messages between Sensor Units, the backend and the frontend. The source
 | D. Demo: clock speed | frontend → backend | `POST /api/demo/speed` | `demo-speed.schema.json` |
 | D. Demo: Ambient Weather | frontend → backend | `POST /api/demo/weather` | `demo-weather.schema.json` |
 | D. Demo: cold-snap forecast | frontend → backend | `POST /api/demo/cold-snap` | none (no body) |
+| D. Demo: jump to a time of day | frontend → backend | `POST /api/demo/time` | `demo-time.schema.json` |
+| D. Demo: put a person on the square | frontend → backend | `POST /api/demo/spawn` | `demo-spawn.schema.json` |
+| D. Demo: collapse or take away a Track | frontend → backend | `POST /api/demo/collapse-track`, `POST /api/demo/clear-track` | `demo-track.schema.json` |
 | F. Cold Map | backend → frontend | `GET /api/cold-map` | `cold-map.schema.json` |
 | G. Cold Map forecast | backend → frontend | `GET /api/cold-map/forecast?hours=N` | `cold-map-forecast.schema.json` |
 | H. Ice banner | backend → frontend | `GET /api/ice` | `ice-banner.schema.json` |
