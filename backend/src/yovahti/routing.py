@@ -24,9 +24,10 @@ Point = tuple[float, float]  # (e, n), EPSG:3067
 
 
 class Building:
-    """A footprint: an outer ring and any courtyards, each ring closed."""
+    """A footprint: an outer ring and any courtyards, each ring closed. height_m is None when the map has none."""
 
-    def __init__(self, rings: list[list[Point]]) -> None:
+    def __init__(self, rings: list[list[Point]], height_m: float | None = None) -> None:
+        self.height_m = height_m
         self.edges = [edge for ring in rings for edge in itertools.pairwise(ring)]
         es, ns = zip(*rings[0], strict=True)
         self.box = (min(es), min(ns), max(es), max(ns))
@@ -56,7 +57,10 @@ def _cross(p: Point, q: Point, a: Point, b: Point) -> bool:
 def load_buildings(path: Path = BUILDINGS_FILE) -> list[Building]:
     features = json.loads(path.read_text(encoding="utf-8"))["features"]
     return [
-        Building([[_to_3067.transform(lon, lat) for lon, lat in ring] for ring in f["geometry"]["coordinates"]])
+        Building(
+            [[_to_3067.transform(lon, lat) for lon, lat in ring] for ring in f["geometry"]["coordinates"]],
+            f["properties"].get("height_m"),
+        )
         for f in features
     ]
 

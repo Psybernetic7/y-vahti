@@ -7,6 +7,7 @@ The map keeps those shelter factors only, so a new temperature or wind speed res
 a new wind direction needs a rebuild. Pure geometry: no clock, no I/O (ADR 0001).
 """
 
+import itertools
 import math
 from dataclasses import dataclass
 
@@ -42,16 +43,86 @@ def grid_north_deg(e: float, n: float) -> float:
     return math.degrees(math.atan2(e2 - e, n2 - n))
 
 
-def stall_obstacle(stall: Stall) -> Obstacle:
-    e, n = _to_3067.transform(stall.lon, stall.lat)
-    g = math.radians(stall.heading_deg + grid_north_deg(e, n))  # headings count from true north
+def _ring(corners: list[Point]) -> list[tuple[Point, Point]]:
+    return list(zip(corners, corners[1:] + corners[:1], strict=True))
+
+
+def _box(lon: float, lat: float, heading_deg: float, width_m: float, depth_m: float) -> list[Point]:
+    """Corners of a box centred on lon/lat whose front faces heading_deg (from true north)."""
+    e, n = _to_3067.transform(lon, lat)
+    g = math.radians(heading_deg + grid_north_deg(e, n))
     right, front = (math.cos(g), -math.sin(g)), (math.sin(g), math.cos(g))
-    w, d = stall.width_m / 2, stall.depth_m / 2
-    corners = [
+    w, d = width_m / 2, depth_m / 2
+    return [
         (e + sx * w * right[0] + sy * d * front[0], n + sx * w * right[1] + sy * d * front[1])
         for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))
     ]
-    return Obstacle(list(zip(corners, corners[1:] + corners[:1], strict=True)), stall.height_m)
+
+
+def stall_obstacle(stall: Stall) -> Obstacle:
+    corners = _box(stall.lon, stall.lat, stall.heading_deg, stall.width_m, stall.depth_m)
+    return Obstacle(_ring(corners), stall.height_m)
+
+
+# How each kind of market scenery (geodata/market-2026.json) holds back the wind: its shape, and the share
+# of its width and height that acts as a solid block. Kinds not listed (the gates) let the wind through.
+SCENERY_SHELTER: dict[str, tuple[str, float, float]] = {
+    "cabin": ("box", 1.0, 1.0),
+    "sauna": ("box", 1.0, 1.0),
+    "stage": ("box", 1.0, 1.0),  # small, red, open at the front
+    "gift": ("box", 1.0, 1.0),
+    "sleigh": ("box", 1.0, 1.0),
+    "igloo": ("round", 1.0, 1.0),
+    "ball": ("round", 1.0, 1.0),
+    "tree": ("round", 0.5, 2 / 3),  # a cone: the dense middle, up to where it gets thin
+    "spruce": ("round", 0.5, 2 / 3),
+    "carousel": ("round", 0.4, 0.5),  # open sides: only the centre and the horses slow the wind
+    "light_tree": ("round", 0.45, 0.4),  # light strings on a frame: mostly see-through
+}
+FENCE_SHELTER = {"printed"}  # fence kinds with a solid cover; picket fences let the wind through
+FENCE_THICKNESS_M = CELL_M  # at least a cell, so a fence leaves no gaps on the grid
+ROUND_SIDES = 16
+
+
+def scenery_obstacle(item: dict) -> Obstacle | None:
+    """The shelter of one market scenery item, or None if its kind lets the wind through."""
+    if item["kind"] not in SCENERY_SHELTER:
+        return None
+    shape, width_share, height_share = SCENERY_SHELTER[item["kind"]]
+    w = item["width_m"] * width_share
+    if shape == "box":
+        corners = _box(item["lon"], item["lat"], item["heading_deg"], w, item.get("depth_m", item["width_m"]))
+    else:
+        e, n = _to_3067.transform(item["lon"], item["lat"])
+        corners = [
+            (e + w / 2 * math.cos(a), n + w / 2 * math.sin(a))
+            for a in (2 * math.pi * k / ROUND_SIDES for k in range(ROUND_SIDES))
+        ]
+    return Obstacle(_ring(corners), item["height_m"] * height_share)
+
+
+def fence_obstacles(fence: dict) -> list[Obstacle]:
+    """A solid fence as one thin wall per straight piece; none for a see-through fence."""
+    if fence["kind"] not in FENCE_SHELTER:
+        return []
+    walls = []
+    for line in fence["lines"]:
+        points = [_to_3067.transform(lon, lat) for lon, lat in line]
+        for (ae, an), (be, bn) in itertools.pairwise(points):
+            length = math.hypot(be - ae, bn - an)
+            if length == 0:
+                continue
+            # Half the thickness to either side of the line
+            oe, on = -(bn - an) / length * FENCE_THICKNESS_M / 2, (be - ae) / length * FENCE_THICKNESS_M / 2
+            corners = [(ae + oe, an + on), (be + oe, bn + on), (be - oe, bn - on), (ae - oe, an - on)]
+            walls.append(Obstacle(_ring(corners), fence["height_m"]))
+    return walls
+
+
+def market_obstacles(market: dict) -> list[Obstacle]:
+    """The fixed shelter of the Christmas market around its stalls: cabins, saunas, attractions, fences."""
+    scenery = [o for o in map(scenery_obstacle, market["scenery"]) if o is not None]
+    return scenery + [wall for fence in market["fences"] for wall in fence_obstacles(fence)]
 
 
 def wind_dir_moved(a: float, b: float) -> bool:

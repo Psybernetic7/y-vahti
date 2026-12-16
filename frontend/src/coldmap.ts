@@ -1,4 +1,5 @@
 // The Cold Map laid on the ground: one texture pixel per cell, coldest deep blue, best sheltered pale and warm.
+// Edges are feathered and filtered so the sheet fades out along buildings instead of stepping cell by cell.
 import * as THREE from 'three';
 import { getColdMap, type ColdMapGrid } from './api';
 import { fromEN, groundZ } from './geo';
@@ -7,7 +8,10 @@ import type { Twin } from './twin';
 const LIFT = 0.3; // metres above the ground, under the Poles' light pools
 const ALPHA = 0.62;
 const STEP = 2; // cells between mesh vertices that follow the ground
-const AROUND = 6; // vertices each way to look for the street under a roof
+const FEATHER = 2.5; // metres over which the sheet fades out next to a building
+const BORDER = 8; // metres over which it fades out at the edge of the whole grid
+const ROOF = 2.5; // scan ground this far above the street is a roof the Cold Map has no building for
+const STREET_EVERY = 8; // cells between the samples of the street height
 // From the coldest cell in the grid to the best sheltered one
 const SCALE: [number, number, number][] = [
   [12, 36, 140],
@@ -35,83 +39,149 @@ function range(grid: ColdMapGrid): [number, number] {
   return lo <= hi ? [lo, hi] : [0, 0]; // [0, 0] when every cell is inside a building
 }
 
-function paint(grid: ColdMapGrid, [lo, hi]: [number, number]): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = grid.cols;
-  canvas.height = grid.rows;
-  const ctx = canvas.getContext('2d')!;
-  const image = ctx.createImageData(grid.cols, grid.rows);
-  const span = hi - lo || 1;
-  for (let row = 0; row < grid.rows; row++)
-    for (let col = 0; col < grid.cols; col++) {
-      const v = grid.wind_chill_c[row * grid.cols + col];
-      if (v === null) continue; // stays transparent
-      const [r, g, b] = colourAt((v - lo) / span);
-      const p = ((grid.rows - 1 - row) * grid.cols + col) * 4; // canvas rows run north to south
-      image.data.set([r, g, b, Math.round(ALPHA * 255)], p);
-    }
-  ctx.putImageData(image, 0, 0);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.generateMipmaps = false;
-  texture.minFilter = THREE.LinearFilter;
-  texture.magFilter = THREE.NearestFilter;
-  return texture;
-}
-
 /** Scan-local x, y of a point in the grid, counted in cells from the south-west corner. */
 const spot = (grid: ColdMapGrid, col: number, row: number) =>
   fromEN(grid.origin_e_m + col * grid.cell_size_m, grid.origin_n_m + row * grid.cell_size_m);
 
+const smoothstep = (a: number, b: number, x: number) => {
+  const t = Math.min(Math.max((x - a) / (b - a), 0), 1);
+  return t * t * (3 - 2 * t);
+};
+
+/** Where the sheet lies: the height of each cell and whether it is open street. */
+type Surface = { z: Float32Array; open: Uint8Array };
+
 /**
- * Height of the open ground around a vertex: the lowest of the cells near it that have a value, so the sheet
- * does not climb the roofs and stalls where the Cold Map has none. Null when every cell near it is inside one.
+ * Street level around a spot, like streetZ in twin.ts: a low percentile of the scan's ground over 90 m, so
+ * roofs and canopies the scan's ground grid holds do not lift the sheet.
  */
-function openGroundZ(grid: ColdMapGrid, col: number, row: number): number | null {
-  let z: number | null = null;
-  for (let r = Math.max(row - STEP, 0); r < Math.min(row + STEP, grid.rows); r++)
-    for (let c = Math.max(col - STEP, 0); c < Math.min(col + STEP, grid.cols); c++) {
-      if (grid.wind_chill_c[r * grid.cols + c] === null) continue;
-      const here = groundZ(...spot(grid, c + 0.5, r + 0.5));
-      if (z === null || here < z) z = here;
-    }
-  return z;
+function streetAt(x: number, y: number): number {
+  const around: number[] = [];
+  for (let dx = -45; dx <= 45; dx += 7.5) for (let dy = -45; dy <= 45; dy += 7.5) around.push(groundZ(x + dx, y + dy));
+  around.sort((a, b) => a - b);
+  return around[Math.floor(around.length * 0.15)];
 }
 
-/** A sheet over the grid's area that follows the ground. Placed in EPSG:3067 so the scan's rotation comes out right. */
-function sheet(grid: ColdMapGrid): THREE.BufferGeometry {
-  const nx = Math.ceil(grid.cols / STEP);
-  const ny = Math.ceil(grid.rows / STEP);
-  const heights: (number | null)[] = [];
-  for (let j = 0; j <= ny; j++)
-    for (let i = 0; i <= nx; i++) heights.push(openGroundZ(grid, Math.min(i * STEP, grid.cols), Math.min(j * STEP, grid.rows)));
-  // The scan's ground grid also holds roofs and canopies the Cold Map counts as open: drop the sheet to the
-  // street around them, like streetZ in twin.ts
-  const street = heights.map((z, k) => {
-    if (z === null) return null;
-    const [i, j] = [k % (nx + 1), Math.floor(k / (nx + 1))];
-    let low = z;
-    for (let dj = -AROUND; dj <= AROUND; dj++)
-      for (let di = -AROUND; di <= AROUND; di++) {
-        if (i + di < 0 || i + di > nx || j + dj < 0 || j + dj > ny) continue;
-        const near = heights[(j + dj) * (nx + 1) + i + di];
-        if (near !== null && near < low) low = near;
+function surface(grid: ColdMapGrid): Surface {
+  const { cols, rows } = grid;
+  // Street level on a coarse lattice, read back between its samples
+  const sx = Math.ceil(cols / STREET_EVERY) + 1;
+  const sy = Math.ceil(rows / STREET_EVERY) + 1;
+  const coarse = new Float32Array(sx * sy);
+  for (let j = 0; j < sy; j++)
+    for (let i = 0; i < sx; i++) coarse[j * sx + i] = streetAt(...spot(grid, i * STREET_EVERY, j * STREET_EVERY));
+  const street = (col: number, row: number) => {
+    const fx = col / STREET_EVERY;
+    const fy = row / STREET_EVERY;
+    const i = Math.min(Math.floor(fx), sx - 2);
+    const j = Math.min(Math.floor(fy), sy - 2);
+    const [kx, ky] = [fx - i, fy - j];
+    const at = (a: number, b: number) => coarse[(j + b) * sx + i + a];
+    return (at(0, 0) * (1 - kx) + at(1, 0) * kx) * (1 - ky) + (at(0, 1) * (1 - kx) + at(1, 1) * kx) * ky;
+  };
+  const z = new Float32Array(cols * rows);
+  const open = new Uint8Array(cols * rows);
+  for (let row = 0; row < rows; row++)
+    for (let col = 0; col < cols; col++) {
+      const k = row * cols + col;
+      const low = street(col + 0.5, row + 0.5);
+      const here = groundZ(...spot(grid, col + 0.5, row + 0.5));
+      z[k] = Math.abs(here - low) < 1.5 ? here : low;
+      open[k] = grid.wind_chill_c[k] !== null && here - low < ROOF ? 1 : 0;
+    }
+  return { z, open };
+}
+
+/**
+ * Distance in cells from each cell to the nearest closed one (a building, a roof or off the grid), and the
+ * nearest open cell to each closed one so it can lend its colour to the filtered edge. Two-pass chamfer.
+ */
+function distances(cols: number, rows: number, open: Uint8Array): { dist: Float32Array; near: Int32Array } {
+  const n = cols * rows;
+  const toClosed = new Float32Array(n);
+  const toOpen = new Float32Array(n);
+  const near = new Int32Array(n).fill(-1);
+  for (let k = 0; k < n; k++) {
+    toClosed[k] = open[k] ? Infinity : 0;
+    toOpen[k] = open[k] ? 0 : Infinity;
+    if (open[k]) near[k] = k;
+  }
+  const D = Math.SQRT2;
+  const forward: [number, number, number][] = [[-1, 0, 1], [0, -1, 1], [-1, -1, D], [1, -1, D]];
+  const backward: [number, number, number][] = [[1, 0, 1], [0, 1, 1], [1, 1, D], [-1, 1, D]];
+  const pass = (steps: [number, number, number][], row: number, col: number) => {
+    const k = row * cols + col;
+    for (const [dc, dr, w] of steps) {
+      const c = col + dc;
+      const r = row + dr;
+      // Off the grid counts as closed, so the sheet also fades at its outer border
+      const other = c < 0 || r < 0 || c >= cols || r >= rows ? -1 : r * cols + c;
+      const closedThere = other < 0 ? 0 : toClosed[other];
+      if (closedThere + w < toClosed[k]) toClosed[k] = closedThere + w;
+      if (other >= 0 && toOpen[other] + w < toOpen[k]) {
+        toOpen[k] = toOpen[other] + w;
+        near[k] = near[other];
       }
-    return z - low < 1.5 ? z : low;
-  });
-  heights.splice(0, heights.length, ...street);
-  const known = heights.filter((z) => z !== null).sort((a, b) => a - b);
-  const fallback = known.length ? known[Math.floor(known.length / 2)] : 0; // under a building the cells are transparent anyway
+    }
+  };
+  for (let row = 0; row < rows; row++) for (let col = 0; col < cols; col++) pass(forward, row, col);
+  for (let row = rows - 1; row >= 0; row--) for (let col = cols - 1; col >= 0; col--) pass(backward, row, col);
+  return { dist: toClosed, near };
+}
+
+function paint(grid: ColdMapGrid, [lo, hi]: [number, number], { open }: Surface): THREE.DataTexture {
+  const { cols, rows } = grid;
+  const { dist, near } = distances(cols, rows, open);
+  const data = new Uint8Array(cols * rows * 4); // row 0 is the south edge, as v = 0 in the sheet
+  const span = hi - lo || 1;
+  const cell = grid.cell_size_m;
+  for (let row = 0; row < rows; row++)
+    for (let col = 0; col < cols; col++) {
+      const k = row * cols + col;
+      const from = near[k];
+      if (from < 0) continue; // no open cell anywhere
+      const [r, g, b] = colourAt(((grid.wind_chill_c[from] as number) - lo) / span);
+      const edge = Math.min(col + 0.5, row + 0.5, cols - col - 0.5, rows - row - 0.5) * cell;
+      const fade = open[k] ? smoothstep(0, FEATHER, (dist[k] - 0.5) * cell) * smoothstep(0, BORDER, edge) : 0;
+      data.set([r, g, b, Math.round(ALPHA * fade * 255)], k * 4);
+    }
+  const texture = new THREE.DataTexture(data, cols, rows, THREE.RGBAFormat);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.wrapS = texture.wrapT = THREE.ClampToEdgeWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * A sheet over the grid's area that follows the street. Each vertex takes the lowest open cell around it, so
+ * the sheet never climbs a wall or roof next to an open cell; under buildings it lies at street level.
+ * Placed in EPSG:3067 so the scan's rotation comes out right.
+ */
+function sheet(grid: ColdMapGrid, { z, open }: Surface): THREE.BufferGeometry {
+  const { cols, rows } = grid;
+  const nx = Math.ceil(cols / STEP);
+  const ny = Math.ceil(rows / STEP);
   const positions: number[] = [];
   const uvs: number[] = [];
   const index: number[] = [];
   for (let j = 0; j <= ny; j++)
     for (let i = 0; i <= nx; i++) {
-      const col = Math.min(i * STEP, grid.cols);
-      const row = Math.min(j * STEP, grid.rows);
+      const col = Math.min(i * STEP, cols);
+      const row = Math.min(j * STEP, rows);
+      let low = Infinity;
+      let any = Infinity; // any cell, for under a building
+      for (let r = Math.max(row - STEP, 0); r < Math.min(row + STEP, rows); r++)
+        for (let c = Math.max(col - STEP, 0); c < Math.min(col + STEP, cols); c++) {
+          const k = r * cols + c;
+          if (open[k] && z[k] < low) low = z[k];
+          if (z[k] < any) any = z[k];
+        }
       const [x, y] = spot(grid, col, row);
-      positions.push(x, y, (heights[j * (nx + 1) + i] ?? fallback) + LIFT);
-      uvs.push(col / grid.cols, row / grid.rows);
+      positions.push(x, y, (low < Infinity ? low : any) + LIFT);
+      uvs.push(col / cols, row / rows);
     }
   for (let j = 0; j < ny; j++)
     for (let i = 0; i < nx; i++) {
@@ -184,10 +254,11 @@ export class ColdMap {
     const [lo, hi] = range(grid);
     const material = this.mesh.material;
     material.map?.dispose();
-    material.map = paint(grid, [lo, hi]);
+    const ground = surface(grid);
+    material.map = paint(grid, [lo, hi], ground);
     material.needsUpdate = true;
     this.mesh.geometry.dispose();
-    this.mesh.geometry = sheet(grid);
+    this.mesh.geometry = sheet(grid, ground);
     this.shown = grid.version;
     $('cold-key-lo').textContent = celsius(lo);
     $('cold-key-hi').textContent = celsius(hi);

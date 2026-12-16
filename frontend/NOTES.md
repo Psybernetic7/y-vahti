@@ -83,11 +83,10 @@ The crop box looks odd on purpose: splat-transform turns the scan by 180°, so x
 
 ## Still to do
 
-- **Cold Map**: not built yet. There is enough for a first version:
-  - Buildings: the tiles and the scan. Stalls: the site layout.
-  - Live wind and temperature: FMI open data, free and without a key. Stored query `fmi::observations::weather::simple`, `place=tampere`, parameters `t2m,ws_10min,wd_10min`. The station is about 2 km away, and single readings can be `NaN`, so keep the last valid one.
-  - Missing: the organisers' 9 weather stations in the centre. We have their IDs but no way to read them outside Reality Twin (`docs/iot-sensors.md`). Without them the map is an estimate that nobody has checked.
-  - Backend work: fetch the weather (now fixed at -15.2 °C and 6.4 m/s), replace `uniform_cold_map` in `engine.py` with one value per spot, and add an address the viewer can read the map from. Keep a switch for fixed cold weather for the demo.
+- **Cold Map**: built. **Cold Map** in the View panel lays it on the ground as an overlay (`src/coldmap.ts`), off by default:
+  - The data comes from `GET /api/cold-map`. It loads again only when `cold_map_version` in the LiveState changes, and after the layout is saved.
+  - Deep blue is the coldest spot, pale and warm the best sheltered. The colours stretch from the lowest to the highest value in the map, and the key under the checkbox shows both and the Ambient Weather they come from. Buildings and stalls stay clear.
+  - Still missing: the organisers' 9 weather stations in the centre. We have their IDs but no way to read them outside Reality Twin (`docs/iot-sensors.md`). Without them the map is an estimate that nobody has checked.
 - **Camera shots** for presenting: not built yet.
 
 ## Photos on the ground

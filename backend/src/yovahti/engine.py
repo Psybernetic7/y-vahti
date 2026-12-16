@@ -106,6 +106,7 @@ class Engine:
         poles: list[Pole] | None = None,
         planner: RoutePlanner | None = None,
         buildings: list[Building] | None = None,
+        scenery: list[Obstacle] | None = None,
     ):
         self.weather = weather
         self.weather_mode = WeatherMode.FIXED
@@ -116,8 +117,9 @@ class Engine:
         self.tracks: dict[str, Track] = {}
         self._sensor_ids: dict[tuple[str, str], str] = {}  # (pole_id, sensor_track_id) -> track_id
         self._last_step: datetime | None = None
-        # The Cold Map: buildings are fixed, stalls come with the layout, wind direction with the weather
-        self._buildings = [Obstacle(b.edges, BUILDING_HEIGHT_M) for b in buildings or []]
+        # The Cold Map: buildings and market scenery are fixed, stalls come with the layout, wind with the weather
+        self._buildings = [Obstacle(b.edges, b.height_m or BUILDING_HEIGHT_M) for b in buildings or []]
+        self._buildings += scenery or []  # the market around its stalls: cabins, saunas, attractions, fences
         self._stalls: list[Obstacle] = []
         self.cold_map: ColdMap | None = None
         self.cold_map_version = 0

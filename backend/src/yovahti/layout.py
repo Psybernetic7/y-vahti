@@ -5,6 +5,7 @@ import logging
 import os
 from pathlib import Path
 
+from yovahti.coldmap import Obstacle, market_obstacles
 from yovahti.contracts import SiteLayout
 from yovahti.poles import Pole
 
@@ -19,6 +20,11 @@ def load_market_mounts(path: Path = MARKET_FILE) -> list[str]:
 
 
 MARKET_MOUNTS = load_market_mounts()
+
+
+def load_market_scenery(path: Path = MARKET_FILE) -> list[Obstacle]:
+    """What shelters the wind on the Christmas market besides its stalls: cabins, saunas, attractions, fences."""
+    return market_obstacles(json.loads(path.read_text(encoding="utf-8")))
 
 
 def check_layout(layout: SiteLayout, poles: list[Pole]) -> None:

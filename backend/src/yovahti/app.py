@@ -26,7 +26,7 @@ from yovahti.contracts import (
 )
 from yovahti.engine import Engine
 from yovahti.fmi import FMI_URL, POLL_S, parse_fmi
-from yovahti.layout import LAYOUT_FILE, check_layout, load_layout, save_layout
+from yovahti.layout import LAYOUT_FILE, check_layout, load_layout, load_market_scenery, save_layout
 from yovahti.poles import POLES_FILE, load_poles
 from yovahti.routing import RoutePlanner, load_buildings
 from yovahti.scenarios import ScenarioSource
@@ -43,6 +43,7 @@ engine = Engine(
     poles=poles,
     planner=RoutePlanner(poles, load_warm_places(), buildings),
     buildings=buildings,
+    scenery=load_market_scenery(),
 )
 scenarios = ScenarioSource(poles)
 WEATHER_MODE_ENV = "YOVAHTI_WEATHER_MODE"

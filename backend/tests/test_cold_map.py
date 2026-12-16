@@ -14,9 +14,11 @@ from fastapi.testclient import TestClient
 from pyproj import Transformer
 
 from yovahti.app import app
+from yovahti.coldmap import SCENERY_SHELTER, market_obstacles
 from yovahti.contracts import SensorEvent, Stall
 from yovahti.engine import Engine
 from yovahti.export_schemas import SCHEMAS_DIR
+from yovahti.layout import MARKET_FILE, load_market_scenery
 from yovahti.poles import Pole, load_poles
 from yovahti.routing import load_buildings
 from yovahti.weather import Weather, wind_chill_c
@@ -186,3 +188,71 @@ def test_the_lee_follows_the_wind_from_true_north_not_grid_north():
     # shadow's centre 1.2 m east: it covers 2.5 m east of the stall's centre line, where grid north would not
     engine = make_engine(stall(height_m=5))
     assert chill_at(engine, (2.5, 25.5)) > AMBIENT_CHILL
+
+
+def scenery(kind, de=0.0, dn=0.0, **size):
+    """A market scenery item as geodata/market-2026.json has it, facing north."""
+    lon, lat = _to_wgs.transform(E0 + de, N0 + dn)
+    return {"kind": kind, "lon": lon, "lat": lat, "heading_deg": 0, **size}
+
+
+def fence(kind, height_m=2.0):
+    """A fence running 10 m west to east through the Pole."""
+    line = [list(_to_wgs.transform(E0 + de, N0)) for de in (-5, 5)]
+    return {"kind": kind, "height_m": height_m, "lines": [line]}
+
+
+def market_engine(items=(), fences=()):
+    obstacles = market_obstacles({"scenery": list(items), "fences": list(fences)})
+    return Engine(SOUTH_WIND, poles=[Pole("POLE_01", E0, N0)], scenery=obstacles)
+
+
+def map_chill(engine, de, dn):
+    assert engine.cold_map is not None
+    return engine.cold_map.wind_chill_c(E0 + de, N0 + dn, SOUTH_WIND)
+
+
+def test_a_market_sauna_shelters_its_lee_like_a_stall():
+    engine = market_engine([scenery("sauna", width_m=4, depth_m=3, height_m=2.5)])
+    assert map_chill(engine, 0, 5) > AMBIENT_CHILL
+    assert map_chill(engine, 0, -5) == AMBIENT_CHILL  # upwind
+
+
+def test_scenery_and_fences_the_wind_goes_through_shelter_nothing():
+    assert market_obstacles({"scenery": [scenery("gate", width_m=4, height_m=4)], "fences": [fence("picket")]}) == []
+    engine = market_engine([scenery("gate", width_m=4, height_m=4)], [fence("picket")])
+    assert map_chill(engine, 0, 5) == AMBIENT_CHILL
+
+
+def test_a_covered_fence_shelters_its_lee():
+    assert map_chill(market_engine(fences=[fence("printed")]), 0, 5) > AMBIENT_CHILL
+
+
+@pytest.mark.parametrize("kind", ["carousel", "light_tree"])
+def test_a_see_through_attraction_shelters_less_than_a_solid_one_of_its_size(kind):
+    size = {"width_m": 6, "height_m": 4.4}
+    see_through = market_engine([scenery(kind, **size)])
+    solid = market_engine([scenery("ball", **size)])
+    assert map_chill(solid, 0, 15) > map_chill(see_through, 0, 15)
+
+
+def test_every_scenery_kind_on_the_market_is_known_to_the_cold_map():
+    market = json.loads(MARKET_FILE.read_text(encoding="utf-8"))
+    see_through = {"gate"}
+    assert {s["kind"] for s in market["scenery"]} <= set(SCENERY_SHELTER) | see_through
+    assert load_market_scenery()  # and the real file loads
+
+
+def test_a_building_height_on_the_map_replaces_the_default(tmp_path):
+    ring = [[list(_to_wgs.transform(E0 + de, N0 + dn)) for de, dn in ((-2, -1), (2, -1), (2, 1), (-2, 1), (-2, -1))]]
+    features = [
+        {"type": "Feature", "geometry": {"type": "Polygon", "coordinates": ring}, "properties": props}
+        for props in ({"height_m": 1.5}, {})
+    ]
+    path = tmp_path / "buildings.geojson"
+    path.write_text(json.dumps({"type": "FeatureCollection", "features": features}), encoding="utf-8")
+    shelter, house = load_buildings(path)
+    assert (shelter.height_m, house.height_m) == (1.5, None)
+    # 20 m downwind: past a 1.5 m tall shelter's reach (15 m), inside an 18 m building's (180 m)
+    assert map_chill(Engine(SOUTH_WIND, poles=[Pole("POLE_01", E0, N0)], buildings=[shelter]), 0, 20) == AMBIENT_CHILL
+    assert map_chill(Engine(SOUTH_WIND, poles=[Pole("POLE_01", E0, N0)], buildings=[house]), 0, 20) > AMBIENT_CHILL
