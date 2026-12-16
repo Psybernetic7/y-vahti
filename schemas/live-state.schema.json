@@ -121,7 +121,7 @@
         },
         "recommended_action": {
           "examples": [
-            "Send a Patrol to east of Raatihuone; confirm before calling 112."
+            "Send a Patrol to POLE_20 (E 327588, N 6822566)."
           ],
           "title": "Recommended Action",
           "type": "string"

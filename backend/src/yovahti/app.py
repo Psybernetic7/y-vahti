@@ -8,25 +8,34 @@ import os
 import urllib.request
 from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 
+from yovahti.alarm import StillSpell
 from yovahti.clock import ScaledClock
 from yovahti.contracts import (
     ColdMapForecast,
     ColdMapGrid,
+    Concern,
     DemoScenario,
+    DemoSpawn,
     DemoSpeed,
+    DemoTime,
+    DemoTrack,
     DemoWeather,
     IceBanner,
     LiveState,
     NoticeAssumptions,
     OperatorAction,
     PatrolNotices,
+    Posture,
     ScenarioName,
     SensorEvent,
     SiteLayout,
+    SpawnMode,
+    Stage,
     WeatherMode,
 )
 from yovahti.engine import Engine
@@ -274,12 +283,42 @@ def recheck_notices(now: datetime, state: LiveState) -> None:
     notices.observe(now, state.active_incidents, facts)
 
 
+def _drop_track(track_id: str) -> None:
+    """Remove a Track from the engine immediately (e.g. walker arrived inside Warm Place or police picked up)."""
+    engine.tracks.pop(track_id, None)
+    engine._sensor_ids = {k: v for k, v in engine._sensor_ids.items() if v != track_id}
+
+
+def _sync_interactive_routes() -> None:
+    """Feed active Guided Route waypoints to interactive guided walkers without resetting their progress."""
+    if not scenarios.interactive or engine.planner is None:
+        return
+    pole_xy = {p.pole_id: (p.e, p.n) for p in poles}
+    routes: list[tuple[str, float, float, str, tuple[float, float], list[tuple[float, float]]]] = []
+    for trk in engine.tracks.values():
+        if trk.route is not None:
+            dest_en = (trk.route.place.e, trk.route.place.n)
+            pts = [pole_xy[pid] for pid in trk.route.pole_ids if pid in pole_xy]
+            pts.append(dest_en)
+            routes.append((trk.track_id, trk.e, trk.n, trk.route.place.name, dest_en, pts))
+    scenarios.sync_routes(routes)
+
+
 def tick() -> str:
     now = clock.now()
     follow_cold_snap(now)
     for t, event in scenarios.events_until(now):
         engine.ingest(event, t)
+    # Remove any interactive guided walker who just stepped inside their Warm Place!
+    arrived_ids, arrived_pos = scenarios.pop_arrived()
+    for tid in arrived_ids:
+        _drop_track(tid)
+    for ae, an in arrived_pos:
+        for tid, trk in list(engine.tracks.items()):
+            if ((trk.e - ae) ** 2 + (trk.n - an) ** 2) ** 0.5 <= 12.0 and trk.posture is Posture.WALKING:
+                _drop_track(tid)
     state = engine.step(now)
+    _sync_interactive_routes()
     recheck_notices(now, state)
     state.notices_version = notices.version
     return state.model_dump_json()
@@ -337,6 +376,113 @@ async def demo_scenario(req: DemoScenario) -> dict[str, list[str]]:
 async def demo_speed(req: DemoSpeed) -> dict[str, float]:
     clock.set_speed(req.speed)
     return {"speed": clock.speed}
+
+
+def _helsinki_tz():
+    try:
+        return ZoneInfo("Europe/Helsinki")
+    except ZoneInfoNotFoundError:
+        return timezone(timedelta(hours=2))
+
+
+@app.post("/api/demo/time")
+async def demo_time(req: DemoTime) -> dict[str, str]:
+    """Set the simulated Helsinki time-of-day so Warm Places open/close and Guided Routes re-plan live."""
+    tz = _helsinki_tz()
+    old_now = clock.now()
+    local_now = old_now.astimezone(tz)
+    h = int(req.hour) % 24
+    m = int(round((req.hour % 1) * 60)) % 60
+    target_local = local_now.replace(hour=h, minute=m, second=0, microsecond=0)
+    target_utc = target_local.astimezone(UTC)
+    delta = target_utc - old_now
+    clock.set_time(target_utc)
+    scenarios.shift_time(delta)
+    if engine._last_step is not None:
+        engine._last_step += delta
+    for trk in engine.tracks.values():
+        trk.last_seen += delta
+        if trk.spell is not None:
+            trk.spell.started += delta
+            if trk.spell.check_in_at is not None:
+                trk.spell.check_in_at += delta
+            if trk.spell.next_check_in is not None:
+                trk.spell.next_check_in += delta
+            if trk.spell.moving_since is not None:
+                trk.spell.moving_since += delta
+            if trk.spell.active_since is not None:
+                trk.spell.active_since += delta
+            if trk.spell.alert_at is not None:
+                trk.spell.alert_at += delta
+        for idx, (pt_t, pe, pn) in enumerate(trk.path):
+            trk.path[idx] = (pt_t + delta, pe, pn)
+    return {"timestamp": target_utc.isoformat()}
+
+
+@app.post("/api/demo/spawn", status_code=202)
+async def demo_spawn(req: DemoSpawn) -> dict[str, str]:
+    """Spawn an interactive person directly at a clicked spot on Keskustori."""
+    now = clock.now()
+    actor_id = scenarios.spawn_interactive(req.lon, req.lat, req.mode, now)
+    actor = scenarios.interactive[actor_id]
+    for ev in scenarios._events_at(now):
+        engine.ingest(ev, now)
+    for trk in engine.tracks.values():
+        if trk.last_seen == now and ((trk.e - actor.e) ** 2 + (trk.n - actor.n) ** 2) ** 0.5 <= 5.0:
+            actor.track_id = trk.track_id
+            if req.mode is SpawnMode.COLLAPSED:
+                trk.posture = Posture.LYING
+                trk.motion_level = 0.02
+                trk.concern = Concern.IMMOBILE
+                trk.last_concern = Concern.IMMOBILE
+                trk.stage = Stage.PATROL_ALERT
+                spell = StillSpell.begin(now - timedelta(minutes=6), Posture.LYING)
+                spell.check_in_at = now - timedelta(minutes=4)
+                spell.alert_at = now
+                spell.score = 100.0
+                trk.spell = spell
+            else:
+                trk.concern = Concern.WANDERING
+                trk.last_concern = Concern.WANDERING
+                trk.score = 48.0
+                trk.score_stage = Stage.CHECK_IN
+                trk.stage = Stage.CHECK_IN
+                trk.route = engine._guide(trk, now)
+    _sync_interactive_routes()
+    return {"actor_id": actor_id}
+
+
+@app.post("/api/demo/collapse-track", status_code=202)
+async def demo_collapse_track(req: DemoTrack) -> dict[str, str]:
+    """Turn an active Track into a collapsed/immobile emergency right where they stand."""
+    trk = engine.tracks.get(req.track_id)
+    if trk is None:
+        raise HTTPException(404, f"No active Track {req.track_id}")
+    now = clock.now()
+    scenarios.collapse_near(trk.lon, trk.lat, track_id=req.track_id)
+    trk.posture = Posture.LYING
+    trk.motion_level = 0.02
+    trk.concern = Concern.IMMOBILE
+    trk.last_concern = Concern.IMMOBILE
+    trk.stage = Stage.PATROL_ALERT
+    trk.route = None
+    spell = StillSpell.begin(now - timedelta(minutes=6), Posture.LYING)
+    spell.check_in_at = now - timedelta(minutes=4)
+    spell.alert_at = now
+    spell.score = 100.0
+    trk.spell = spell
+    return {"track_id": req.track_id, "status": "collapsed"}
+
+
+@app.post("/api/demo/clear-track", status_code=202)
+async def demo_clear_track(req: DemoTrack) -> dict[str, str]:
+    """Police/patrol have taken the person to safety: remove the Track and extinguish the locked pole beacon."""
+    trk = engine.tracks.get(req.track_id)
+    if trk is None:
+        raise HTTPException(404, f"No active Track {req.track_id}")
+    scenarios.remove_near(trk.lon, trk.lat, track_id=req.track_id)
+    _drop_track(req.track_id)
+    return {"track_id": req.track_id, "status": "cleared"}
 
 
 @app.post("/api/demo/reset")

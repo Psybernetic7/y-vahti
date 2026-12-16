@@ -124,3 +124,34 @@ def test_demo_endpoints():
         assert client.post("/api/demo/reset").json() == {"speed": 1.0}
         assert scenarios.actors == {}
         assert len(client.get("/api/poles").json()["features"]) == len(load_poles())
+
+
+def test_interactive_demo_endpoints():
+    """Time of day, click-to-spawn, collapse and clear, with the bodies from the contract."""
+    from yovahti.app import app, engine, scenarios
+
+    with TestClient(app) as client:
+        client.post("/api/demo/reset")
+        lon, lat = client.get("/api/poles").json()["features"][20]["geometry"]["coordinates"]
+        assert client.post("/api/demo/time", json={"hour": 3.25}).json()["timestamp"].endswith("01:15:00+00:00")
+        assert client.post("/api/demo/time", json={"hour": 24}).status_code == 422
+
+        spot = {"lon": lon, "lat": lat}
+        assert client.post("/api/demo/spawn", json=spot).status_code == 202  # mode defaults to guided
+        assert client.post("/api/demo/spawn", json=spot | {"mode": "dancing"}).status_code == 422
+        (actor,) = scenarios.interactive.values()
+        walker = engine.tracks[actor.track_id]
+        assert walker.route is not None  # the background tick may recompute Concern, so don't assert on it
+
+        assert client.post("/api/demo/collapse-track", json={"track_id": walker.track_id}).status_code == 202
+        assert walker.stage is Stage.PATROL_ALERT
+        assert client.post("/api/demo/clear-track", json={"track_id": walker.track_id}).status_code == 202
+        assert walker.track_id not in engine.tracks
+        assert client.post("/api/demo/clear-track", json={"track_id": walker.track_id}).status_code == 404
+        assert client.post("/api/demo/clear-track", json={"track_id": ""}).status_code == 422
+
+        north = {"lon": lon, "lat": lat + 0.0004, "mode": "collapsed"}
+        assert client.post("/api/demo/spawn", json=north).status_code == 202
+        assert any(t.stage is Stage.PATROL_ALERT for t in engine.tracks.values())
+        client.post("/api/demo/reset")
+        assert scenarios.interactive == {}

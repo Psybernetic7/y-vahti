@@ -1,0 +1,20 @@
+{
+  "additionalProperties": false,
+  "description": "POST /api/demo/collapse-track and /api/demo/clear-track: the Track to collapse in place or take away.",
+  "properties": {
+    "track_id": {
+      "examples": [
+        "trk_7f3a"
+      ],
+      "minLength": 1,
+      "title": "Track Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "track_id"
+  ],
+  "title": "DemoTrack",
+  "type": "object",
+  "$id": "https://github.com/Psybernetic7/y-vahti/schemas/demo-track.schema.json"
+}

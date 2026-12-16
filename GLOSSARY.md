@@ -69,7 +69,7 @@ What shows that a Track at Check-in is conscious: a change of posture, or clear 
 _Avoid_: Reaction, answer, acknowledgement
 
 **Patrol Alert**:
-The Stage at which the Operator is asked to send a Patrol to the Track's exact spot. On an Alarm Timeline it comes at the latest after 10 min lying or 30 min sitting, sooner the colder the spot.
+The Stage at which the Operator is asked to send a Patrol to the Track's exact spot. If the Operator neither confirms nor dismisses it within 22 s, the Patrol is sent anyway. On an Alarm Timeline it comes at the latest after 10 min lying or 30 min sitting, sooner the colder the spot.
 _Avoid_: Red, alarm, emergency, stage 2
 
 **Incident**:
@@ -95,7 +95,7 @@ _Avoid_: Notification, push, alarm
 ## People
 
 **Operator**:
-The person watching the dashboard who confirms or dismisses Patrol Alerts. Only the Operator decides to escalate to emergency services.
+The person watching the dashboard who confirms or dismisses Patrol Alerts. The Operator, or the Patrol on the spot, calls emergency services; the Operator can also choose to have them called at once on every Patrol Alert.
 _Avoid_: Dispatcher, admin, user
 
 **Patrol**:

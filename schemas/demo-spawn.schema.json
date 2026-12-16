@@ -1,0 +1,35 @@
+{
+  "$defs": {
+    "SpawnMode": {
+      "enum": [
+        "guided",
+        "collapsed"
+      ],
+      "title": "SpawnMode",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "POST /api/demo/spawn: put one interactive person on the square at a clicked spot.",
+  "properties": {
+    "lon": {
+      "title": "Lon",
+      "type": "number"
+    },
+    "lat": {
+      "title": "Lat",
+      "type": "number"
+    },
+    "mode": {
+      "$ref": "#/$defs/SpawnMode",
+      "default": "guided"
+    }
+  },
+  "required": [
+    "lon",
+    "lat"
+  ],
+  "title": "DemoSpawn",
+  "type": "object",
+  "$id": "https://github.com/Psybernetic7/y-vahti/schemas/demo-spawn.schema.json"
+}

@@ -57,6 +57,14 @@ export class Twin {
     this.camera.position.copy(target).add(new THREE.Vector3(70, 110, 190));
     this.controls = new MapControls(this.camera, canvas);
     this.controls.target.copy(target);
+    this.controls.mouseButtons = {
+      LEFT: THREE.MOUSE.ROTATE,
+      MIDDLE: THREE.MOUSE.DOLLY,
+      RIGHT: THREE.MOUSE.PAN,
+    };
+    this.controls.screenSpacePanning = false;
+    this.controls.rotateSpeed = 0.72;
+    this.controls.dampingFactor = 0.08;
     this.controls.maxPolarAngle = Math.PI / 2 - 0.03;
     this.controls.minDistance = 8;
     this.controls.maxDistance = 900;

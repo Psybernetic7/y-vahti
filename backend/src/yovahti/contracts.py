@@ -97,7 +97,7 @@ class Incident(Contract):
     local_wind_chill_c: float | None = Field(default=None, description="Cold Map value at the Track")
     guided_route: GuidedRoute | None = None
     patrol_requested: bool = Field(default=False, description="True once the Operator confirmed a Patrol Alert")
-    recommended_action: str = Field(examples=["Send a Patrol to east of Raatihuone; confirm before calling 112."])
+    recommended_action: str = Field(examples=["Send a Patrol to POLE_20 (E 327588, N 6822566)."])
 
 
 class LightMode(StrEnum):
@@ -205,6 +205,31 @@ class DemoWeather(Contract):
     wind_dir_deg: float | None = Field(
         default=None, ge=0, lt=360, description="Direction the wind blows FROM, degrees from north"
     )
+
+
+class DemoTime(Contract):
+    """POST /api/demo/time: jump the engine clock to this Helsinki time of day, on the same date."""
+
+    hour: float = Field(ge=0, lt=24, description="Local Helsinki hour, e.g. 2.5 for 02:30", examples=[3.25])
+
+
+class SpawnMode(StrEnum):
+    GUIDED = "guided"  # walks lost and follows the lit Guided Route to a Warm Place
+    COLLAPSED = "collapsed"  # lies still, already at Patrol Alert
+
+
+class DemoSpawn(Contract):
+    """POST /api/demo/spawn: put one interactive person on the square at a clicked spot."""
+
+    lon: float
+    lat: float
+    mode: SpawnMode = SpawnMode.GUIDED
+
+
+class DemoTrack(Contract):
+    """POST /api/demo/collapse-track and /api/demo/clear-track: the Track to collapse in place or take away."""
+
+    track_id: TrackId
 
 
 # --- E. frontend layout editor <-> backend: GET and PUT /api/layout -------------
@@ -488,6 +513,9 @@ CONTRACTS: dict[str, type[Contract]] = {
     "demo-scenario": DemoScenario,
     "demo-speed": DemoSpeed,
     "demo-weather": DemoWeather,
+    "demo-time": DemoTime,
+    "demo-spawn": DemoSpawn,
+    "demo-track": DemoTrack,
     "site-layout": SiteLayout,
     "cold-map": ColdMapGrid,
     "cold-map-forecast": ColdMapForecast,

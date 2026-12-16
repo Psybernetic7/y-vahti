@@ -228,6 +228,11 @@ export async function putLayout(layout: SiteLayout): Promise<SiteLayout> {
 export const getScenarios = () => get<string[]>('/api/demo/scenarios');
 export const startScenario = (name: string) => send('/api/demo/scenario', { name });
 export const setSpeed = (speed: number) => send('/api/demo/speed', { speed });
+export const setDemoTime = (hour: number) => send('/api/demo/time', { hour });
+export const spawnInteractive = (lon: number, lat: number, mode: 'guided' | 'collapsed') =>
+  send('/api/demo/spawn', { lon, lat, mode });
+export const collapseTrack = (track_id: string) => send('/api/demo/collapse-track', { track_id });
+export const clearTrack = (track_id: string) => send('/api/demo/clear-track', { track_id });
 export const resetDemo = () => send('/api/demo/reset');
 export const decide = (track_id: string, decision: 'confirm' | 'dismiss') =>
   send('/api/operator/action', { track_id, decision });

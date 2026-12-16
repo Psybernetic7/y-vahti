@@ -16,7 +16,7 @@ Every winter, Finland loses roughly **80–100 people** to natural cold exposure
 2. **Think:** Tampere's **digital twin** combines 3D building geometry with live IoT temperature and wind data to compute a per-square-meter **wind-chill cold map** and a live **Freeze-Risk Score** for every detected person.
 3. **Act:** Escalates calmly and physically:
    - **Stage 1 (Yellow):** The nearest streetlight gently brightens over the person; a speaker checks in (*"Hei, are you okay?"*).
-   - **Stage 2 (Red):** No movement → alerts a human patrol with the exact spot in the digital twin (a human always confirms before calling 112).
+   - **Stage 2 (Red):** No movement → alerts a human patrol with the exact spot in the digital twin. The operator can stop the alert within 22 s; unanswered, the patrol is sent automatically, and the patrol on the spot decides on 112 (see `docs/adr/0003`).
    - **Guided Wayfinding ("Follow the Lights Home"):** For someone wandering lost with a dead phone, streetlights illuminate sequentially along the warmest, safest route to the nearest open warm place (24h kiosk, taxi rank, tram stop, police station).
 
 ### Why This Beats Other Teams
@@ -123,7 +123,7 @@ We are building **software-first** during the virtual days so nothing is blocked
 - **Live Incident & Escalation View:**
   - Real-time person dot moving / lying down inside the square.
   - Live **Freeze-Risk Gauge** climbing 🟢 → 🟡 → 🔴 with estimated time-to-hypothermia risk.
-  - Visual & audio escalation: pole halo lights up, speech bubble/audio plays *"Hei, are you okay?"*, patrol dispatch card pops up with **Confirm / Dismiss (Human-in-the-Loop)** button.
+  - Visual & audio escalation: pole halo lights up, speech bubble/audio plays *"Hei, are you okay?"*, patrol dispatch card pops up with **Confirm / Dismiss** and a 22 s countdown, after which the patrol is sent automatically.
   - **"Follow the Lights Home" Animation:** Pole-by-pole glowing path leading to the nearest open warm destination.
 - **Executive Panels:**
   - **18:00 Tonight's Forecast** widget (FMI + Pulse + Nysse timeline showing the danger window).
@@ -189,7 +189,7 @@ Agree on this JSON shape on Day 1 so **Python, Frontend, and Hardware** can buil
       "posture": "lying",
       "freeze_risk_score": 88,
       "stage": "PATROL_ALERT",
-      "recommended_action": "Dispatch patrol to Zone B (East of Raatihuone); human confirmation required before 112."
+      "recommended_action": "Send a Patrol to POLE_04 (E 327588, N 6822566)."
     }
   ],
   "light_commands": [
@@ -212,7 +212,7 @@ Keep these answers sharp for Q&A:
 - **No cameras, no faces, no PII:** mmWave radar and ultra-low-res thermal blobs physically cannot identify individuals.
 - **No phone tracking:** Works specifically *because* it doesn't need Bluetooth, Wi-Fi MACs, or an app—it protects people whose phones are dead.
 - **Edge-first:** Raw radar signals stay on the pole microcontroller; only anonymized posture/coordinate metadata leaves the device.
-- **Human-in-the-loop:** Yövahti never auto-dials 112. It notifies security/city patrol who visually or verbally verify before escalating.
+- **Nobody left waiting:** The operator can stop any alert within 22 s, but an unanswered alert sends the patrol automatically, so a person lying in the cold never waits on someone away from the screen. The patrol sees the person before calling 112, unless the operator has chosen to have 112 called at once.
 - **Day vs. Night Mode:** Primarily activates during low-occupancy freezing windows (e.g., when temp < 0°C and Tampere Pulse shows the square emptying).
 
 ---
@@ -244,5 +244,5 @@ Keep these answers sharp for Q&A:
 1. **Hook (20s):** Real story (friend stranded at -15°C with a dead phone) + Finland cold-exposure stat. *"When your phone dies, the city should still know you're there."*
 2. **Nightly Forecast (15s):** Show the 18:00 dashboard predicting a high-risk night using FMI + Tampere Pulse + Nysse last departures.
 3. **The Twin Brain (20s):** Toggle the **Wind-Chill Cold Map** and **Sensor Sightline Coverage** over Keskustori's layout. Mention synthetic training in the twin.
-4. **Live Physical AI Moment (35s):** Trigger collapse (live radar or simulator) → risk climbs based on local wind chill → light brightens, voice asks *"Hei, are you okay?"* → patrol alert appears in twin with human confirm. Then trigger *"Lost Wanderer"* → streetlights illuminate a warm path to an open sanctuary.
+4. **Live Physical AI Moment (35s):** Trigger collapse (live radar or simulator) → risk climbs based on local wind chill → light brightens, voice asks *"Hei, are you okay?"* → patrol alert appears in twin; unanswered for 22 s, the patrol drives out on its own. Then trigger *"Lost Wanderer"* → streetlights illuminate a warm path to an open sanctuary.
 5. **Proof & Business Path (30s):** Show the **Last-December Replay** results (detection time reduction) + scaling roadmap: Keskustori pilot → Tammerkoski riverside & night corridors → light-pole module for Nordic cities.
