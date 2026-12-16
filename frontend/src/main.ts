@@ -1,5 +1,6 @@
 import type { PhotoSource } from './aerial';
 import { connectLive, getPoles, getSavedPlaces, getWarmPlaces } from './api';
+import { ColdMap } from './coldmap';
 import { Editor } from './editor';
 import { loadGround } from './geo';
 import { Hud } from './hud';
@@ -15,6 +16,7 @@ const hud = new Hud();
 await loadGround().catch((e: Error) => hud.loading(e.message));
 const twin = new Twin(document.getElementById('scene') as HTMLCanvasElement);
 const tracks = new Tracks(twin, document.getElementById('labels')!);
+const coldMap = new ColdMap(twin);
 let lights: Lights | null = null;
 let places: Places | null = null;
 if (import.meta.env.DEV) Object.assign(window, { twin, tracks, getLights: () => lights });
@@ -51,6 +53,7 @@ async function showGoogleCredit(): Promise<void> {
 }
 input('show-tiles').onchange = () => (twin.tiles.visible = input('show-tiles').checked);
 input('show-poles').onchange = () => lights && (lights.group.visible = input('show-poles').checked);
+input('show-cold-map').onchange = () => (coldMap.visible = input('show-cold-map').checked);
 hud.onFocus = (id) => {
   const at = tracks.position(id);
   if (!at) return;
@@ -76,7 +79,9 @@ async function addSite(): Promise<void> {
   if (saved) document.getElementById('hours-credit')!.textContent = `Opening hours: Google Maps, ${new Date(saved.fetched).toLocaleDateString('en-GB')}`;
   input('show-businesses').disabled = !saved;
   showPlaces();
-  await new Editor(twin, lights).load();
+  const editor = new Editor(twin, lights);
+  editor.onSaved = () => coldMap.reload();
+  await editor.load();
 }
 
 function showPlaces(): void {
@@ -93,6 +98,7 @@ connectLive(
     tracks.set(s.active_incidents, s.voice_prompts);
     lights?.set(s);
     places?.set(s);
+    coldMap.set(s.cold_map_version);
   },
   (ok) => {
     hud.connected(ok);

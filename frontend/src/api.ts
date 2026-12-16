@@ -31,9 +31,26 @@ export type LiveState = {
   ambient_temp_c: number;
   wind_ms: number;
   wind_dir_deg: number;
+  weather_mode: 'fixed' | 'live';
+  weather_observed_at: string | null; // null in fixed mode
+  cold_map_version: number; // reload the Cold Map only when this moves
   active_incidents: Incident[];
   light_commands: LightCommand[];
   voice_prompts: { pole_id: string; message: string }[];
+};
+
+export type AmbientWeather = { temp_c: number; wind_ms: number; wind_dir_deg: number };
+/** The Cold Map, as in schemas/cold-map.schema.json: cells in EPSG:3067, row 0 at the south edge, column 0 at the west. */
+export type ColdMapGrid = {
+  crs: 'EPSG:3067';
+  origin_e_m: number; // south-west corner
+  origin_n_m: number;
+  cell_size_m: number;
+  rows: number;
+  cols: number;
+  wind_chill_c: (number | null)[]; // row-major from the south-west; null inside a building or stall
+  version: number;
+  weather: AmbientWeather;
 };
 
 export type Stall = { stall_id: string; lon: number; lat: number; heading_deg: number; width_m: number; depth_m: number; height_m: number };
@@ -85,6 +102,7 @@ export async function getSavedPlaces(): Promise<{ fetched: string; places: Saved
   const res = await fetch('/places/google-places.json');
   return res.ok ? res.json() : null;
 }
+export const getColdMap = () => get<ColdMapGrid>('/api/cold-map');
 export const getLayout = () => get<SiteLayout>('/api/layout');
 export async function putLayout(layout: SiteLayout): Promise<SiteLayout> {
   const res = await fetch('/api/layout', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(layout) });

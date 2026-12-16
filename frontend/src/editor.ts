@@ -30,6 +30,7 @@ export class Editor {
   private mount: Mount | null = null; // chosen for the next Sensor Unit, now being aimed
   private selected: string | null = null;
   private down: [number, number] | null = null;
+  onSaved: (() => void) | null = null; // after the backend has taken a new layout
 
   constructor(private readonly twin: Twin, private readonly lights: Lights) {
     twin.local.add(this.items, this.scenery);
@@ -199,6 +200,7 @@ export class Editor {
     try {
       this.layout = await putLayout(next);
       this.draw();
+      this.onSaved?.();
     } catch (e) {
       this.layout = before;
       this.draw();

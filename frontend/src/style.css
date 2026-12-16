@@ -53,6 +53,10 @@ h1, h2, p, dl, dd { margin: 0; }
 #view p { color: var(--muted); font-variant-numeric: tabular-nums; }
 
 #view .credit { font-size: 12px; }
+#cold-key { display: grid; gap: 2px; margin: 0 0 4px 22px; font-size: 12px; }
+#cold-key-bar { height: 8px; border-radius: 4px; opacity: 0.85; }
+#cold-key .ends { display: flex; justify-content: space-between; color: var(--muted); font-variant-numeric: tabular-nums; }
+#view #cold-key p { font-size: 12px; }
 #view a { color: inherit; }
 
 #layout { right: 14px; bottom: 14px; width: 270px; box-sizing: border-box; display: grid; gap: 8px; }
