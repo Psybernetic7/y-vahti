@@ -44,8 +44,8 @@
       "name": "Tents and north gate",
       "first_flagged_at": "2026-12-16T19:00:00Z",
       "hours": [
-        { "time": "2026-12-16T18:00:00Z", "worst_wind_chill_c": -19.6, "band": 2, "response_needed_min": 8, "flagged": false },
-        { "time": "2026-12-16T19:00:00Z", "worst_wind_chill_c": -21.2, "band": 3, "response_needed_min": 7, "flagged": true }
+        { "time": "2026-12-16T18:00:00Z", "typical_wind_chill_c": -17.4, "worst_wind_chill_c": -19.6, "band": 2, "response_needed_min": 8, "flagged": false },
+        { "time": "2026-12-16T19:00:00Z", "typical_wind_chill_c": -20.5, "worst_wind_chill_c": -21.2, "band": 3, "response_needed_min": 7, "flagged": true }
       ]
     }
   ]

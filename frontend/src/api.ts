@@ -70,10 +70,12 @@ export type ForecastHour = {
   response_needed_min: number;
   flagged: boolean; // response_needed_min is below assumptions.patrol_response_min
 };
-/** One zone in one hour; the values are null when the zone has no open cell on the Cold Map. */
+/** One zone in one hour; the values are null when the zone has no open cell on the Cold Map.
+ * The band, response time and flag follow the zone's typical spot; its most exposed spot is a detail. */
 export type ZoneHour = {
   time: string;
-  worst_wind_chill_c: number | null;
+  typical_wind_chill_c: number | null; // the zone's median open cell
+  worst_wind_chill_c: number | null; // its most exposed open cell
   band: number | null;
   response_needed_min: number | null;
   flagged: boolean;
@@ -98,16 +100,18 @@ export type ColdMapForecast = {
   zones: ZoneForecast[];
 };
 
-/** The square-wide ice banner, as in schemas/ice-banner.schema.json. An estimate. */
+/** The ice banner at two levels, as in schemas/ice-banner.schema.json. An estimate. */
 export type IceSource = {
   name: string;
   state: 'active' | 'clear' | 'unknown'; // unknown: not read yet, or too old; never read it as OK
   values: Record<string, number | string>;
   fetched_at: string | null;
 };
+export type IceLevel = 'none' | 'regional' | 'local';
+export type IceReason = { level: 'regional' | 'local'; text: string };
 export type IceBanner = {
-  active: boolean;
-  reasons: string[];
+  level: IceLevel; // local: the amber banner; regional: a quiet notice; none: nothing
+  reasons: IceReason[]; // local ones first
   since: string | null;
   until: string | null;
   sources: IceSource[];

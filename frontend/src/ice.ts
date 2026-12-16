@@ -1,6 +1,7 @@
-// The ice banner above the "Coming up" panel: one line while the paving may be icy, whether or not the
-// forecast is shown, with how old each source is. A source the backend could not read in time says "unknown".
-import { getIce, type IceBanner, type IceSource } from './api';
+// Ice above the "Coming up" panel, whether or not the forecast is shown, at two levels. Local (our refreeze rule, or
+// real ice at the road station): the amber banner. Regional (FMI's region-wide pedestrian warning, or a wet salted
+// road below zero): one quiet grey line. Each says how old its sources are; one not read in time says "unknown".
+import { getIce, type IceBanner, type IceReason } from './api';
 
 const RELOAD_MS = 5 * 60 * 1000;
 const $ = (id: string) => document.getElementById(id)!;
@@ -16,11 +17,7 @@ function age(iso: string | null, now: number): string {
   return min < 90 ? `${min} min ago` : `${Math.round(min / 60)} h ago`;
 }
 
-function road(source: IceSource, now: number): string | null {
-  const surface = source.values.surface_c;
-  if (source.state === 'unknown' || typeof surface !== 'number') return null;
-  return `Road surface at Rautaharkko ${surface.toFixed(1).replace('-', '−')} °C, ${age(source.fetched_at, now)}`;
-}
+const sentences = (reasons: IceReason[]) => `${reasons.map((r) => r.text).join('. ')}.`;
 
 export class Ice {
   private banner: IceBanner | null = null;
@@ -47,19 +44,25 @@ export class Ice {
     try {
       this.banner = await getIce();
     } catch {
-      this.banner = null; // no backend: no banner rather than an old one
+      this.banner = null; // no backend: nothing shown rather than something old
     }
     this.render();
   }
 
   private render(): void {
     const b = this.banner;
-    $('ice').hidden = !b?.active;
-    if (!b?.active) return;
-    const roadLine = b.sources.map((s) => road(s, this.now)).find((line) => line !== null);
-    const reasons = b.reasons.filter((r) => !roadLine || !r.includes('Rautaharkko'));
-    $('ice-line').textContent = `Ice: ${[...reasons, ...(roadLine ? [roadLine] : [])].join('. ')}.`;
-    const ages = b.sources.map((s) => `${SHORT[s.name] ?? s.name}: ${s.state === 'unknown' ? 'unknown' : age(s.fetched_at, this.now)}`);
-    $('ice-sources').textContent = `${ages.join(' · ')}. ${b.note}.`;
+    const local = b?.reasons.filter((r) => r.level === 'local') ?? [];
+    const regional = b?.reasons.filter((r) => r.level === 'regional') ?? [];
+    const sources = b
+      ? `${b.sources.map((s) => `${SHORT[s.name] ?? s.name}: ${s.state === 'unknown' ? 'unknown' : age(s.fetched_at, this.now)}`).join(' · ')}. ${b.note}.`
+      : '';
+    $('ice').hidden = local.length === 0;
+    $('ice-line').textContent = local.length ? `Ice: ${sentences(local)}` : '';
+    $('ice-sources').textContent = local.length ? sources : '';
+    // Under a local banner the regional reasons stay a grey line too; the sources are already in the banner
+    $('ice-notice').hidden = regional.length === 0;
+    $('ice-notice-line').textContent = regional.length ? `Regional notice: ${sentences(regional)}` : '';
+    $('ice-notice-more').hidden = local.length > 0;
+    $('ice-notice-sources').textContent = local.length ? '' : sources;
   }
 }

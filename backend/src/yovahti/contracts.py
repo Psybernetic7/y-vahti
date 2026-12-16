@@ -288,8 +288,11 @@ class ForecastAssumptions(Contract):
 
     confirmed: bool = Field(description="False while these are placeholders, not confirmed by the market's security")
     patrol_response_min: float = Field(ge=0, description="How fast a patrol is assumed to reach a spot")
-    temp_offset_c: float = Field(description="Added to the forecast temperature: city centre minus Siilinkari")
-    wind_ratio: float = Field(ge=0, description="The forecast wind speed is multiplied by this")
+    temp_offset_c: float = Field(
+        description="Added to the forecast temperature: city centre minus Siilinkari; 0 for a scenario, which is "
+        "scripted for the square itself"
+    )
+    wind_ratio: float = Field(ge=0, description="The forecast wind speed is multiplied by this; 1 for a scenario")
     bands: list[AlarmBand] = Field(description="Mildest band first")
 
 
@@ -308,12 +311,18 @@ class ForecastHour(Contract):
 
 
 class ZoneHour(Contract):
-    """One zone in one forecast hour. The values are null when the zone has no open cell on the Cold Map."""
+    """One zone in one forecast hour. The values are null when the zone has no open cell on the Cold Map.
+
+    The band, the response time and the flag follow the zone's typical spot; the worst spot is a detail.
+    """
 
     time: AwareDatetime
-    worst_wind_chill_c: float | None = None
-    band: int | None = Field(default=None, ge=0, description="Index into assumptions.bands")
-    response_needed_min: float | None = None
+    typical_wind_chill_c: float | None = Field(
+        default=None, description="The wind chill at the zone's median open cell: its typical spot"
+    )
+    worst_wind_chill_c: float | None = Field(default=None, description="The zone's most exposed open cell")
+    band: int | None = Field(default=None, ge=0, description="Index into assumptions.bands, from the typical spot")
+    response_needed_min: float | None = Field(default=None, description="From the band of the typical spot")
     flagged: bool
 
 
@@ -344,8 +353,14 @@ class ColdMapForecast(Contract):
 # --- H. backend -> frontend: GET /api/ice ------------------------------------
 
 
+class IceLevel(StrEnum):
+    NONE = "none"  # nothing to show
+    REGIONAL = "regional"  # a region-wide or indirect sign: a quiet notice, not a banner
+    LOCAL = "local"  # our own refreeze rule, or real ice at the road station: the banner
+
+
 class IceSourceState(StrEnum):
-    ACTIVE = "active"  # this source gives a reason for the banner now
+    ACTIVE = "active"  # this source gives a reason now, at either level
     CLEAR = "clear"  # read in time, and gives no reason
     UNKNOWN = "unknown"  # not read yet, or older than its limit: never read this as OK
 
@@ -357,13 +372,18 @@ class IceSource(Contract):
     fetched_at: AwareDatetime | None = Field(description="When the backend last read this source; null: never")
 
 
-class IceBanner(Contract):
-    """Message H: one square-wide line saying the paving may be icy. An estimate, not a measurement."""
+class IceReason(Contract):
+    level: Literal[IceLevel.REGIONAL, IceLevel.LOCAL]
+    text: str = Field(description="In plain words, times in Helsinki time")
 
-    active: bool
-    reasons: list[str] = Field(description="Why it is active, in plain words; empty when it is not")
-    since: AwareDatetime | None = Field(description="When the reasons began, where known")
-    until: AwareDatetime | None = Field(description="When it should clear, including the hold, where known")
+
+class IceBanner(Contract):
+    """Message H: whether the square's paving may be icy, at two levels. An estimate, not a measurement."""
+
+    level: IceLevel = Field(description="The highest level with a reason (or a hold): local, regional or none")
+    reasons: list[IceReason] = Field(description="Every reason, local ones first; empty at level none")
+    since: AwareDatetime | None = Field(description="When the reasons at `level` began, where known")
+    until: AwareDatetime | None = Field(description="When `level` should end, including its hold, where known")
     sources: list[IceSource]
     note: str
 

@@ -1,5 +1,9 @@
 """The Cold Map forecast: when the square turns dangerous in the coming hours, square-wide and per zone.
 
+The square-wide line goes by its most exposed spot, as the cautious overall figure. A zone goes by its typical spot
+(the median open cell), with its most exposed spot kept as a detail: every zone has some open cell, so going by the
+worst one would flag them all at once.
+
 Each forecast hour gets the Cold Map for its wind direction, from shelter maps cached by 10° of direction so the
 live Cold Map is never touched. Wind chill falls as the wind rises, so the coldest cell is the one with the most
 wind left after shelter; no hour needs a full grid. Pure: `now` comes from the caller, no I/O (ADR 0001).
@@ -116,12 +120,22 @@ def seam_c(steps: list[ForecastStep], observed: tuple[Weather, datetime] | None,
     return observed[0].temp_c - nearest.weather.temp_c
 
 
-def corrected(step: ForecastStep, seam: float | None, now: datetime) -> Weather:
-    """The forecast Ambient Weather after the seam (fading out), the temperature offset and the wind ratio."""
+def corrected(step: ForecastStep, seam: float | None, now: datetime, scenario: bool = False) -> Weather:
+    """The forecast Ambient Weather after the seam (fading out), the temperature offset and the wind ratio.
+
+    A scenario is scripted weather for the square itself, so it gets no offset or wind ratio, like the live
+    weather it drives (see `weather_at`).
+    """
     hours_ahead = max((step.time - now).total_seconds() / 3600, 0.0)
     fade = max(1.0 - hours_ahead / SEAM_FADE_H, 0.0)
+    offset, ratio = corrections(scenario)
     w = step.weather
-    return replace(w, temp_c=w.temp_c + (seam or 0.0) * fade + TEMP_OFFSET_C, wind_ms=w.wind_ms * WIND_RATIO)
+    return replace(w, temp_c=w.temp_c + (seam or 0.0) * fade + offset, wind_ms=w.wind_ms * ratio)
+
+
+def corrections(scenario: bool) -> tuple[float, float]:
+    """The temperature offset and the wind ratio: none for a scenario."""
+    return (0.0, 1.0) if scenario else (TEMP_OFFSET_C, WIND_RATIO)
 
 
 def _inside(rings: list[list[tuple[float, float]]], e: np.ndarray, n: np.ndarray) -> np.ndarray:
@@ -145,6 +159,7 @@ class Shelter:
     most: float  # the most exposed open cell
     median: float
     zone_most: dict[str, float | None]  # per zone; None if it has no open cell on the grid
+    zone_median: dict[str, float | None]  # per zone, its typical spot; None as above
 
 
 class ShelterCache:
@@ -163,18 +178,21 @@ class ShelterCache:
 
     def _build(self, wind_dir_deg: float) -> Shelter:
         if self.bounds is None:  # no grid: everywhere gets the Ambient wind
-            return Shelter(None, 1.0, 1.0, {z.zone_id: None for z in self.zones})
+            nothing: dict[str, float | None] = {z.zone_id: None for z in self.zones}
+            return Shelter(None, 1.0, 1.0, nothing, dict(nothing))
         cold_map = ColdMap(self.bounds, self.obstacles, wind_dir_deg)
         factor = cold_map.factor
         masks = self._zone_masks(cold_map)
         open_cells = factor[~np.isnan(factor)]
         zone_most: dict[str, float | None] = {}
+        zone_median: dict[str, float | None] = {}
         for z in self.zones:
             values = factor[masks[z.zone_id] & ~np.isnan(factor)]
             zone_most[z.zone_id] = float(values.max()) if values.size else None
+            zone_median[z.zone_id] = float(np.median(values)) if values.size else None
         most = float(open_cells.max()) if open_cells.size else 1.0
         median = float(np.median(open_cells)) if open_cells.size else 1.0
-        return Shelter(cold_map, most, median, zone_most)
+        return Shelter(cold_map, most, median, zone_most, zone_median)
 
     def _zone_masks(self, cold_map: ColdMap) -> dict[str, np.ndarray]:
         """Which cells have their centre inside each zone. Every direction's grid is the same, so this runs once."""
@@ -215,7 +233,7 @@ def forecast(
     square_band: int | None = None
     zone_band: dict[str, int | None] = {z.zone_id: None for z in cache.zones}
     for step in ahead:
-        weather = corrected(step, seam, now)
+        weather = corrected(step, seam, now, scenario)
         shelter = cache.shelter(weather.wind_dir_deg)
         worst = wind_chill_c(weather.temp_c, weather.wind_ms * shelter.most)
         square_band = band_after(worst, square_band)
@@ -234,17 +252,18 @@ def forecast(
             )
         )
         for z in cache.zones:
-            most = shelter.zone_most[z.zone_id]
-            if most is None:
+            most, typical_share = shelter.zone_most[z.zone_id], shelter.zone_median[z.zone_id]
+            if most is None or typical_share is None:
                 zone_hours[z.zone_id].append(ZoneHour(time=step.time, flagged=False))
                 continue
-            zone_worst = wind_chill_c(weather.temp_c, weather.wind_ms * most)
-            band = zone_band[z.zone_id] = band_after(zone_worst, zone_band[z.zone_id])
+            typical = wind_chill_c(weather.temp_c, weather.wind_ms * typical_share)
+            band = zone_band[z.zone_id] = band_after(typical, zone_band[z.zone_id])
             need = response_needed_min(band)
             zone_hours[z.zone_id].append(
                 ZoneHour(
                     time=step.time,
-                    worst_wind_chill_c=_round(zone_worst),
+                    typical_wind_chill_c=_round(typical),
+                    worst_wind_chill_c=_round(wind_chill_c(weather.temp_c, weather.wind_ms * most)),
                     band=band,
                     response_needed_min=need,
                     flagged=need < PATROL_RESPONSE_MIN,
@@ -263,8 +282,8 @@ def forecast(
         assumptions=ForecastAssumptions(
             confirmed=False,
             patrol_response_min=PATROL_RESPONSE_MIN,
-            temp_offset_c=TEMP_OFFSET_C,
-            wind_ratio=WIND_RATIO,
+            temp_offset_c=corrections(scenario)[0],
+            wind_ratio=corrections(scenario)[1],
             bands=[
                 AlarmBand(
                     lowest_wind_chill_c=None if math.isinf(lowest) else lowest,
@@ -295,9 +314,35 @@ def forecast_step_at(steps: list[ForecastStep], at: datetime) -> ForecastStep | 
     return nearest if nearest is not None and abs(nearest.time - at) <= timedelta(minutes=30) else None
 
 
+def weather_at(steps: list[ForecastStep], at: datetime) -> Weather | None:
+    """The Ambient Weather at `at`, between the hourly steps; the first or last step's outside them. None if no steps.
+
+    For a scripted scenario, so the live weather follows it. Rounded as a reading would be (0.1 °C, 0.1 m/s, 1°), so
+    the Cold Map is not rebuilt for changes nobody can see.
+    """
+    if not steps:
+        return None
+    if at <= steps[0].time:
+        w = steps[0].weather
+    elif at >= steps[-1].time:
+        w = steps[-1].weather
+    else:
+        i = next(i for i, s in enumerate(steps) if s.time > at)
+        a, b = steps[i - 1], steps[i]
+        k = (at - a.time) / (b.time - a.time)
+        turn = (b.weather.wind_dir_deg - a.weather.wind_dir_deg + 180) % 360 - 180  # the short way round
+        w = Weather(
+            temp_c=a.weather.temp_c + k * (b.weather.temp_c - a.weather.temp_c),
+            wind_ms=a.weather.wind_ms + k * (b.weather.wind_ms - a.weather.wind_ms),
+            wind_dir_deg=(a.weather.wind_dir_deg + k * turn) % 360,
+        )
+    return Weather(round(w.temp_c, 1), round(w.wind_ms, 1), round(w.wind_dir_deg) % 360)
+
+
 def cold_snap(start: datetime, hours: int = 24) -> list[ForecastStep]:
     """The demo's scripted cold snap from `start`: two mild wet hours, then a steady fall to -20 °C by hour 12
-    while the wind turns from south to west and rises from 4 to 9 m/s. Not a real forecast."""
+    while the wind turns from south to west and rises from 4 to 9 m/s, then steady. Scripted for the square itself,
+    so it gets no source correction. Not a real forecast."""
     steps = []
     for h in range(hours + 1):
         k = min(max((h - 1) / 11, 0.0), 1.0)  # 0 until hour 1, 1 from hour 12

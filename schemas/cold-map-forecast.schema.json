@@ -87,12 +87,12 @@
           "type": "number"
         },
         "temp_offset_c": {
-          "description": "Added to the forecast temperature: city centre minus Siilinkari",
+          "description": "Added to the forecast temperature: city centre minus Siilinkari; 0 for a scenario, which is scripted for the square itself",
           "title": "Temp Offset C",
           "type": "number"
         },
         "wind_ratio": {
-          "description": "The forecast wind speed is multiplied by this",
+          "description": "The forecast wind speed is multiplied by this; 1 for a scenario",
           "minimum": 0,
           "title": "Wind Ratio",
           "type": "number"
@@ -218,12 +218,25 @@
     },
     "ZoneHour": {
       "additionalProperties": false,
-      "description": "One zone in one forecast hour. The values are null when the zone has no open cell on the Cold Map.",
+      "description": "One zone in one forecast hour. The values are null when the zone has no open cell on the Cold Map.\n\nThe band, the response time and the flag follow the zone's typical spot; the worst spot is a detail.",
       "properties": {
         "time": {
           "format": "date-time",
           "title": "Time",
           "type": "string"
+        },
+        "typical_wind_chill_c": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The wind chill at the zone's median open cell: its typical spot",
+          "title": "Typical Wind Chill C"
         },
         "worst_wind_chill_c": {
           "anyOf": [
@@ -235,6 +248,7 @@
             }
           ],
           "default": null,
+          "description": "The zone's most exposed open cell",
           "title": "Worst Wind Chill C"
         },
         "band": {
@@ -248,7 +262,7 @@
             }
           ],
           "default": null,
-          "description": "Index into assumptions.bands",
+          "description": "Index into assumptions.bands, from the typical spot",
           "title": "Band"
         },
         "response_needed_min": {
@@ -261,6 +275,7 @@
             }
           ],
           "default": null,
+          "description": "From the band of the typical spot",
           "title": "Response Needed Min"
         },
         "flagged": {

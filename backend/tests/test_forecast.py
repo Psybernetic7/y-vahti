@@ -42,6 +42,7 @@ WALL = Obstacle(list(zip(rect(10, 30, 30, 31), rect(10, 30, 30, 31)[1:] + rect(1
 LEE = Zone("zone_lee", "Behind the wall", [rect(15, 20, 25, 28)])
 OPEN = Zone("zone_open", "Open ground", [rect(-25, 0, -15, 10)])
 AWAY = Zone("zone_away", "Off the grid", [rect(1000, 0, 1010, 10)])
+HALF = Zone("zone_half", "Mostly behind the wall", [rect(0, 20, 25, 28)])  # 10 of its 25 m stick out past the wall
 BOUNDS = (E0, N0, E0 + 40, N0 + 40)
 
 
@@ -104,8 +105,21 @@ def test_a_zone_behind_the_wall_is_milder_than_one_in_the_open_and_one_off_the_g
     lee, open_, away = (z.hours[0] for z in result.zones)
     assert open_.worst_wind_chill_c == round(wind_chill_c(-15.0, 8.0), 1)  # nothing upwind: the Ambient wind chill
     assert lee.worst_wind_chill_c is not None and lee.worst_wind_chill_c > open_.worst_wind_chill_c
-    assert away.worst_wind_chill_c is None and away.band is None and not away.flagged
+    assert away.worst_wind_chill_c is None and away.typical_wind_chill_c is None
+    assert away.band is None and not away.flagged
+    assert open_.typical_wind_chill_c == open_.worst_wind_chill_c  # nothing upwind anywhere in it
     assert result.hours[0].worst_wind_chill_c == open_.worst_wind_chill_c
+
+
+def test_a_zone_is_flagged_by_its_typical_spot_and_keeps_its_most_exposed_one_as_a_detail(no_corrections):
+    cache = ShelterCache(BOUNDS, [WALL], [HALF, OPEN])
+    result = forecast([step(0, -12.0, 8.0, 0.0)], cache, T0)  # north wind: the wall shelters most of HALF
+    half, open_ = (z.hours[0] for z in result.zones)
+    assert half.worst_wind_chill_c == open_.worst_wind_chill_c == round(wind_chill_c(-12.0, 8.0), 1)  # -21.9
+    assert half.typical_wind_chill_c is not None and half.typical_wind_chill_c > -20.0  # sheltered: band 2
+    assert (half.band, half.response_needed_min, half.flagged) == (2, 8.0, False)
+    assert (open_.band, open_.flagged) == (3, True)
+    assert result.hours[0].flagged and result.zones[0].first_flagged_at is None  # the square goes by its worst spot
 
 
 def test_with_the_wind_from_the_south_the_wall_no_longer_shelters_the_zone(no_corrections):

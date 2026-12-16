@@ -17,13 +17,16 @@ const clock = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Helsinki', ho
 const hhmm = (iso: string) => clock.format(new Date(iso));
 const celsius = (v: number) => `${v.toFixed(0).replace('-', '−')} °C`;
 
-/** The coldest of some hours by their worst wind chill; null if none has a value. */
-function coldest<T extends { worst_wind_chill_c: number | null }>(hours: T[]): T | null {
+/** The coldest of some hours by one of their wind chills; null if none has a value. */
+function coldest<T>(hours: T[], value: (h: T) => number | null): T | null {
   let best: T | null = null;
-  for (const h of hours)
-    if (h.worst_wind_chill_c !== null && (best === null || h.worst_wind_chill_c < (best.worst_wind_chill_c as number))) best = h;
+  for (const h of hours) {
+    const v = value(h);
+    if (v !== null && (best === null || v < (value(best) as number))) best = h;
+  }
   return best;
 }
+const short = (v: number | null) => (v === null ? '?' : celsius(v).replace(' °C', '°'));
 
 export class Forecast {
   private on = false; // the Forecast checkbox
@@ -133,7 +136,7 @@ export class Forecast {
       const cell = el('li', '', 'hour');
       cell.dataset.band = String(h.band);
       if (h.flagged) cell.classList.add('flagged');
-      cell.title = `${hhmm(h.time)}: wind chill ${celsius(h.worst_wind_chill_c)} at the coldest spot, ${celsius(h.median_wind_chill_c)} typical; a patrol must reach someone within ${h.response_needed_min} min${h.flagged ? ` (faster than the assumed ${limit} min)` : ''}`;
+      cell.title = `${hhmm(h.time)}: wind chill ${celsius(h.worst_wind_chill_c)} at the square's most exposed spot, ${celsius(h.median_wind_chill_c)} typical; a patrol must reach someone within ${h.response_needed_min} min${h.flagged ? ` (faster than the assumed ${limit} min)` : ''}`;
       cell.append(el('span', hhmm(h.time).slice(0, 2), 'at'), el('b', celsius(h.worst_wind_chill_c).replace(' °C', '°')));
       if (h.flagged) cell.append(el('span', '!', 'mark'));
       return cell;
@@ -142,7 +145,7 @@ export class Forecast {
 
     const first = hours.find((h) => h.flagged);
     $('coming-square').textContent = first
-      ? `From ${hhmm(first.time)} a patrol must reach someone on the square within ${first.response_needed_min} min, faster than the assumed ${limit} min.`
+      ? `From ${hhmm(first.time)} a patrol must reach someone at the square's most exposed spot within ${first.response_needed_min} min, faster than the assumed ${limit} min.`
       : this.calm(hours);
 
     const rows = f.zones.map((z) => {
@@ -154,16 +157,19 @@ export class Forecast {
       return row;
     });
     $('coming-zones').replaceChildren(...rows);
-    $('coming-zones').hidden = rows.length === 0;
+    $('coming-zones').hidden = $('coming-zones-note').hidden = rows.length === 0;
 
     const a = f.assumptions;
     const offset = `${a.temp_offset_c > 0 ? '+' : ''}${a.temp_offset_c.toFixed(1).replace('-', '−')} °C`;
+    const correction = f.scenario
+      ? 'No temperature or wind correction: the scenario is the square\'s own weather'
+      : `Temperature correction ${offset}, wind ratio ${a.wind_ratio.toFixed(1)}`;
     const targets = a.bands.map((b) => b.response_needed_min).join('/');
     const mark = a.confirmed ? '' : ': assumed, not confirmed';
     $('coming-assumed').replaceChildren(
       el('li', `Patrol response ${a.patrol_response_min} min${mark}`),
       el('li', `Response needed per band ${targets} min${mark}`),
-      el('li', `Temperature correction ${offset}, wind ratio ${a.wind_ratio.toFixed(1)}`),
+      el('li', correction),
     );
     $('coming-fetched').textContent = f.scenario
       ? `Scripted cold snap from ${hhmm(f.hours[0]?.time ?? f.computed_at)}`
@@ -173,17 +179,20 @@ export class Forecast {
   }
 
   private calm(hours: ForecastHour[]): string {
-    const c = coldest(hours);
+    const c = coldest(hours, (h) => h.worst_wind_chill_c);
     if (!c) return 'No forecast hours.';
-    return `Nothing flagged in the next ${hours.length} hours. Coldest at ${hhmm(c.time)}: wind chill ${celsius(c.worst_wind_chill_c)}, a patrol within ${c.response_needed_min} min.`;
+    return `Nothing flagged in the next ${hours.length} hours. Coldest at ${hhmm(c.time)}: wind chill ${celsius(c.worst_wind_chill_c)} at the most exposed spot, a patrol within ${c.response_needed_min} min.`;
   }
 
+  /** A zone's flagged hour: from when, how fast, and its typical and most exposed spots then. */
   private zoneWhen(h: ZoneHour): string {
-    return `from ${hhmm(h.time)}, within ${h.response_needed_min} min`;
+    return `from ${hhmm(h.time)}, within ${h.response_needed_min} min · typical ${short(h.typical_wind_chill_c)}, most exposed ${short(h.worst_wind_chill_c)}`;
   }
 
   private zoneCalm(hours: ZoneHour[]): string {
-    const c = coldest(hours);
-    return c ? `not flagged · coldest ${celsius(c.worst_wind_chill_c as number)} at ${hhmm(c.time)}` : 'not on the Cold Map';
+    const c = coldest(hours, (h) => h.typical_wind_chill_c);
+    return c
+      ? `not flagged · coldest at ${hhmm(c.time)}: typical ${short(c.typical_wind_chill_c)}, most exposed ${short(c.worst_wind_chill_c)}`
+      : 'not on the Cold Map';
   }
 }

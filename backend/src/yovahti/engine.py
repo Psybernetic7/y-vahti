@@ -44,6 +44,7 @@ from yovahti.forecast import (
     forecast_step_at,
     seam_c,
     steps_ahead,
+    weather_at,
 )
 from yovahti.ice import Fetched, IceWatch, PedestrianWarning, RoadReading, refreeze_at
 from yovahti.poles import Pole, nearest_pole
@@ -148,12 +149,23 @@ class Engine:
         """Forget every Track, the forecast scenario and the ice banner's hold (the demo's Reset button)."""
         self.tracks.clear()
         self._sensor_ids.clear()
+        self.end_cold_snap()
+
+    def start_cold_snap(self, now: datetime) -> None:
+        """Run the scripted cold snap from `now` in place of FMI's forecast, until reset.
+
+        The caller also feeds its weather in through `set_weather`, from `cold_snap_weather` (ADR 0001).
+        """
+        self.forecast_scenario = cold_snap(now)
+
+    def end_cold_snap(self) -> None:
+        """Stop the scripted cold snap, and the ice banner's holds, which it may have raised."""
         self.forecast_scenario = None
         self.ice.reset()
 
-    def start_cold_snap(self, now: datetime) -> None:
-        """Run the scripted cold snap from `now` in place of FMI's forecast, until reset."""
-        self.forecast_scenario = cold_snap(now)
+    def cold_snap_weather(self, now: datetime) -> Weather | None:
+        """The cold snap's Ambient Weather at `now`, between its hours; None when it isn't running."""
+        return None if self.forecast_scenario is None else weather_at(self.forecast_scenario, now)
 
     def set_weather(
         self, weather: Weather, mode: WeatherMode = WeatherMode.FIXED, observed_at: datetime | None = None
@@ -237,16 +249,18 @@ class Engine:
     ) -> IceBanner:
         """The square-wide ice banner; the forecast rule runs on the same corrected hours as the forecast."""
         seam = seam_c(steps, self._observed(), now)
-        hours = [(s.time, corrected(s, seam, now).temp_c, s.precipitation_mm) for s in steps]
+        hours = [(s.time, corrected(s, seam, now, scenario).temp_c, s.precipitation_mm) for s in steps]
         name = "Our forecast rule, on the demo scenario" if scenario else "Our forecast rule"
         return self.ice.banner(now, warnings, road, refreeze_at(hours, now), forecast_fetched_at, name)
 
-    def forecast_cold_map_grid(self, steps: list[ForecastStep], now: datetime, at: datetime) -> ColdMapGrid | None:
+    def forecast_cold_map_grid(
+        self, steps: list[ForecastStep], now: datetime, at: datetime, scenario: bool = False
+    ) -> ColdMapGrid | None:
         """The Cold Map for the forecast hour at `at`, in the live grid's shape; None without Poles or that hour."""
         step = forecast_step_at(steps_ahead(steps, now), at)
         if step is None:
             return None
-        weather = corrected(step, seam_c(steps, self._observed(), now), now)
+        weather = corrected(step, seam_c(steps, self._observed(), now), now, scenario)
         cold_map = self._shelter_cache.shelter(weather.wind_dir_deg).cold_map
         if cold_map is None:
             return None

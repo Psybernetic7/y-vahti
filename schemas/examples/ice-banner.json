@@ -1,8 +1,8 @@
 {
-  "active": true,
+  "level": "regional",
   "reasons": [
-    "FMI pedestrian warning for Pirkanmaa until Thu 21:00",
-    "Wet road surface at Rautaharkko at −0.6 °C"
+    { "level": "regional", "text": "FMI pedestrian warning for Pirkanmaa until Thu 21:00" },
+    { "level": "regional", "text": "Wet salted road at Rautaharkko at −0.6 °C, no ice seen" }
   ],
   "since": "2026-12-16T10:00:00Z",
   "until": null,

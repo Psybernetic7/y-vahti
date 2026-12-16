@@ -96,7 +96,8 @@ async def poll_fmi() -> None:
     if engine.weather_mode is not WeatherMode.LIVE:
         return  # switched to fixed while the request was in flight
     last_live = reading
-    engine.set_weather(reading[0], WeatherMode.LIVE, reading[1])
+    if engine.forecast_scenario is None:  # a running cold snap drives the weather instead (follow_cold_snap)
+        engine.set_weather(reading[0], WeatherMode.LIVE, reading[1])
 
 
 def fetch_fmi_forecast() -> str:
@@ -240,8 +241,17 @@ async def apply_startup_weather() -> None:
         go_fixed(FIXED_WEATHER)
 
 
+def follow_cold_snap(now: datetime) -> None:
+    """While the cold snap runs, its weather at `now` is the Ambient Weather, so the header, the live Cold Map and
+    the Freeze-Risk Scores all see it. The weather mode stays as it was; there is no observation time."""
+    weather = engine.cold_snap_weather(now)
+    if weather is not None and (weather != engine.weather or engine.weather_observed_at is not None):
+        engine.set_weather(weather, engine.weather_mode, None)
+
+
 def tick() -> str:
     now = clock.now()
+    follow_cold_snap(now)
     for t, event in scenarios.events_until(now):
         engine.ingest(event, t)
     return engine.step(now).model_dump_json()
@@ -312,18 +322,22 @@ async def demo_reset() -> dict[str, float]:
 
 @app.post("/api/demo/cold-snap", status_code=202)
 async def demo_cold_snap() -> dict[str, str]:
-    """Run the scripted cold snap from now in place of FMI's forecast, on the demo clock, until reset."""
+    """Run the scripted cold snap from now in place of FMI's forecast and the Ambient Weather, on the demo clock,
+    until reset or a change of weather mode."""
     now = clock.now()
     engine.start_cold_snap(now)
+    follow_cold_snap(now)
     return {"starts_at": now.isoformat()}
 
 
 @app.post("/api/demo/weather")
 async def demo_weather(req: DemoWeather) -> dict[str, float | str]:
+    """Switch the Ambient Weather. A running cold snap ends: the presenter chose other weather."""
     given = {k: v for k, v in req.model_dump(exclude_none=True).items() if k != "mode"}
+    if req.mode is WeatherMode.LIVE and given:
+        raise HTTPException(422, "Live weather comes from FMI; give no values with mode live")
+    engine.end_cold_snap()
     if req.mode is WeatherMode.LIVE:
-        if given:
-            raise HTTPException(422, "Live weather comes from FMI; give no values with mode live")
         await go_live()
     else:
         go_fixed(replace(FIXED_WEATHER, **given))
@@ -377,7 +391,8 @@ async def get_cold_map(at: datetime | None = None) -> ColdMapGrid:
     if at is not None:
         if at.tzinfo is None:
             raise HTTPException(422, "Give `at` with a time zone, for example 2026-12-16T18:00:00Z")
-        grid = engine.forecast_cold_map_grid(_forecast_steps(), clock.now(), at)
+        _, _, scenario = _current_forecast()
+        grid = engine.forecast_cold_map_grid(_forecast_steps(), clock.now(), at, scenario)
         if grid is None:
             raise HTTPException(404, f"No forecast hour within half an hour of {at.isoformat()}")
         return grid
@@ -397,7 +412,7 @@ async def get_cold_map_forecast(hours: int = Query(DEFAULT_HOURS, ge=1, le=MAX_H
 
 @app.get("/api/ice")
 async def get_ice() -> IceBanner:
-    """The square-wide ice banner, from FMI's warnings, the road station and our rule on the forecast."""
+    """The ice banner at its level (local, regional or none), from FMI's warnings, the road station and our rule."""
     steps, fetched_at, scenario = _current_forecast()
     return engine.ice_banner(clock.now(), last_warnings, last_road, steps, fetched_at, scenario)
 

@@ -1,5 +1,38 @@
 {
   "$defs": {
+    "IceLevel": {
+      "enum": [
+        "none",
+        "regional",
+        "local"
+      ],
+      "title": "IceLevel",
+      "type": "string"
+    },
+    "IceReason": {
+      "additionalProperties": false,
+      "properties": {
+        "level": {
+          "enum": [
+            "regional",
+            "local"
+          ],
+          "title": "Level",
+          "type": "string"
+        },
+        "text": {
+          "description": "In plain words, times in Helsinki time",
+          "title": "Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "level",
+        "text"
+      ],
+      "title": "IceReason",
+      "type": "object"
+    },
     "IceSource": {
       "additionalProperties": false,
       "properties": {
@@ -62,16 +95,16 @@
     }
   },
   "additionalProperties": false,
-  "description": "Message H: one square-wide line saying the paving may be icy. An estimate, not a measurement.",
+  "description": "Message H: whether the square's paving may be icy, at two levels. An estimate, not a measurement.",
   "properties": {
-    "active": {
-      "title": "Active",
-      "type": "boolean"
+    "level": {
+      "$ref": "#/$defs/IceLevel",
+      "description": "The highest level with a reason (or a hold): local, regional or none"
     },
     "reasons": {
-      "description": "Why it is active, in plain words; empty when it is not",
+      "description": "Every reason, local ones first; empty at level none",
       "items": {
-        "type": "string"
+        "$ref": "#/$defs/IceReason"
       },
       "title": "Reasons",
       "type": "array"
@@ -86,7 +119,7 @@
           "type": "null"
         }
       ],
-      "description": "When the reasons began, where known",
+      "description": "When the reasons at `level` began, where known",
       "title": "Since"
     },
     "until": {
@@ -99,7 +132,7 @@
           "type": "null"
         }
       ],
-      "description": "When it should clear, including the hold, where known",
+      "description": "When `level` should end, including its hold, where known",
       "title": "Until"
     },
     "sources": {
@@ -115,7 +148,7 @@
     }
   },
   "required": [
-    "active",
+    "level",
     "reasons",
     "since",
     "until",

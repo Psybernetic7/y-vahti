@@ -1,18 +1,21 @@
-"""The ice banner: one square-wide line saying the paving may be icy, from three sources.
+"""The ice banner: whether the square's paving may be icy, at two levels, from three sources.
 
-- FMI's pedestrian weather warnings (CAP feed) whose area includes Pirkanmaa: official, region-wide.
-- The Digitraffic road weather station at Rautaharkko, 2.4 km away: live, but a salted road, so it can only
-  raise the banner, never clear it.
-- Our own rule on the forecast: a wet spell, then the air falling through +1 °C.
+Local (the amber banner): our own rule on the forecast (a wet spell, then the air falling through +1 °C), or real
+ice at the Digitraffic road weather station at Rautaharkko, 2.4 km away (an ice amount, a station warning that
+means ice or frost, or clearly low friction).
+Regional (a quiet notice): FMI's pedestrian weather warning for Pirkanmaa, which covers the whole region for a day
+or more, or the road station only wet at or below 0 °C, which on a salted road is no sign of ice by itself.
+The road station can only raise a level, never clear one. Each level holds for HOLD after its last reason ends.
 Parsing and the rule are pure; `now` comes from the caller (ADR 0001).
 """
 
 import json
+import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
-from yovahti.contracts import IceBanner, IceSource, IceSourceState
+from yovahti.contracts import IceBanner, IceLevel, IceReason, IceSource, IceSourceState
 from yovahti.warm_places import helsinki
 
 CAP_FEED_URL = "https://alerts.fmi.fi/cap/feed/atom_en-GB.xml"
@@ -26,12 +29,16 @@ PEDESTRIAN_EVENT = "pedestrianSafety"  # FMI's eventCode for a pedestrian weathe
 CAP_MAX_AGE = timedelta(hours=2)
 ROAD_MAX_AGE = timedelta(minutes=30)
 FORECAST_MAX_AGE = timedelta(hours=3)
-HOLD = timedelta(hours=3)  # paving stays icy after the reasons end
+HOLD = timedelta(hours=3)  # paving stays icy after the reasons end; each level is held on its own
 RULE_AHEAD = timedelta(hours=12)
 REFREEZE_C = 1.0  # paving can freeze while the air is still at +1 °C
 WET_LOOKBACK_H = 6
 WET_WARM_HOURS = 3  # this many of the hours before above +1 °C count as a wet spell, as rain does
 WET_MM = 0.05  # water on the road surface, mm
+# Real ice at the road station. Its friction reads about 0.7 on a wet salted road (the saved reply of 16 Dec 2026);
+# 0.3 and below is the usual "slippery" line for these sensors, so only that counts as clearly low.
+LOW_FRICTION = 0.3
+ICE_WORDS = re.compile(r"\b(ice|icy|frost|hoar|slippery)", re.IGNORECASE)  # in the station's warnings and surface words
 NOTE = "Square-wide estimate: the square's own paving is not measured, and whether it is heated or gritted is unknown"
 
 _ATOM = {"atom": "http://www.w3.org/2005/Atom"}
@@ -51,7 +58,7 @@ class RoadReading:
     surface_c: list[float]  # the two road surface sensors
     water_mm: list[float]
     ice_mm: list[float]
-    friction: list[float]  # 0 to 1; about 0.3 and below is slippery
+    friction: list[float]  # 0 to 1; about 0.3 and below is slippery (LOW_FRICTION)
     warnings: list[str]  # the station's own warning texts that aren't "OK"
     conditions: list[str]  # its words for the surface, such as "Wet and salty"
 
@@ -164,15 +171,71 @@ def _c(v: float) -> str:
     return f"{v:.1f} °C".replace("-", "−")
 
 
-class IceWatch:
-    """Combines the sources into the banner and holds it for HOLD after the last reason ends."""
+def road_ice(r: RoadReading) -> str | None:
+    """Why the road station shows real ice, in plain words; None if it doesn't."""
+    if any(v > 0 for v in r.ice_mm):
+        return f"Ice on the road surface at Rautaharkko, {_c(min(r.surface_c))}"
+    if r.friction and min(r.friction) <= LOW_FRICTION:
+        return f"Low friction ({min(r.friction):.2f}) on the road surface at Rautaharkko, {_c(min(r.surface_c))}"
+    said = [w for w in r.warnings + r.conditions if ICE_WORDS.search(w)]
+    if said:
+        return f"The road station at Rautaharkko reports {', '.join(said).lower()}, {_c(min(r.surface_c))}"
+    return None
+
+
+def road_wet_freezing(r: RoadReading) -> bool:
+    """A wet surface at or below 0 °C: on a salted road no sign of ice by itself."""
+    return min(r.surface_c) <= 0 and any(v >= WET_MM for v in r.water_mm)
+
+
+class _Level:
+    """One level's reasons this time and its hold."""
 
     def __init__(self) -> None:
         self.last_reason_at: datetime | None = None
-        self.since: datetime | None = None  # when the current run of the banner began
+        self.since: datetime | None = None  # when the current run of this level began
+        self.reasons: list[str] = []
+        self.starts: list[datetime] = []
+        self.ends: list[datetime] = []
+
+    def add(self, reason: str, start: datetime, end: datetime | None = None) -> None:
+        self.reasons.append(reason)
+        self.starts.append(start)
+        if end is not None:
+            self.ends.append(end)
+
+    def held_until(self, ended: datetime) -> None:
+        """A reason that ended at `ended` still holds this level until `ended` + HOLD."""
+        self.last_reason_at = max(self.last_reason_at or ended, ended)
+
+    def settle(self, now: datetime) -> tuple[list[str], datetime | None, datetime | None]:
+        """This level's reasons (or its hold), since and until; clears the reasons for next time."""
+        reasons, starts, ends = self.reasons, self.starts, self.ends
+        self.reasons, self.starts, self.ends = [], [], []
+        until: datetime | None = None
+        if reasons:
+            held = self.last_reason_at is not None and now - self.last_reason_at <= HOLD
+            self.since = self.since if held else min(starts, default=now)
+            self.last_reason_at = now
+            if len(ends) == len(reasons):  # every reason has a known end
+                until = max(ends) + HOLD
+        elif self.last_reason_at is not None and now - self.last_reason_at <= HOLD:
+            until = self.last_reason_at + HOLD
+            reasons = [f"Held until {_local(until)}: paving stays icy for a while after the reasons end"]
+        if not reasons:
+            self.since = None
+        return reasons, self.since if reasons else None, until
+
+
+class IceWatch:
+    """Combines the sources into the two levels and holds each for HOLD after its last reason ends."""
+
+    def __init__(self) -> None:
+        self.local = _Level()
+        self.regional = _Level()
 
     def reset(self) -> None:
-        self.last_reason_at = self.since = None
+        self.local, self.regional = _Level(), _Level()
 
     def banner(
         self,
@@ -183,12 +246,9 @@ class IceWatch:
         forecast_fetched_at: datetime | None,
         forecast_name: str = "Our forecast rule",
     ) -> IceBanner:
-        reasons: list[str] = []
-        starts: list[datetime] = []
-        ends: list[datetime] = []
         sources = []
 
-        # FMI's warning
+        # FMI's warning: region-wide, so regional
         if warnings is None or now - warnings.fetched_at > CAP_MAX_AGE:
             sources.append(
                 IceSource(
@@ -201,13 +261,11 @@ class IceWatch:
         else:
             now_on = [w for w in warnings.value if w.onset <= now < w.expires]
             later = [w for w in warnings.value if w.onset > now]
-            for w in warnings.value:  # a warning that ended within the hold still holds the banner
+            for w in warnings.value:  # a warning that ended within the hold still holds the notice
                 if w.expires <= now and now - w.expires <= HOLD and w.onset < w.expires:
-                    self.last_reason_at = max(self.last_reason_at or w.expires, w.expires)
+                    self.regional.held_until(w.expires)
             for w in now_on:
-                reasons.append(f"FMI pedestrian warning for Pirkanmaa until {_local(w.expires)}")
-                starts.append(w.onset)
-                ends.append(w.expires)
+                self.regional.add(f"FMI pedestrian warning for Pirkanmaa until {_local(w.expires)}", w.onset, w.expires)
             values: dict[str, str | float] = {}
             if now_on or later:
                 w = (now_on or later)[0]
@@ -221,7 +279,8 @@ class IceWatch:
                 )
             )
 
-        # The road station: raises only, so without ice it reads "no ice seen", not clear
+        # The road station: real ice is local, only wet at or below zero is regional. It raises only, so
+        # without either it reads "no ice seen", not clear
         if road is None or now - road.fetched_at > ROAD_MAX_AGE:
             sources.append(
                 IceSource(
@@ -233,14 +292,14 @@ class IceWatch:
             )
         else:
             r = road.value
-            iced = any(v > 0 for v in r.ice_mm)
-            wet_freezing = min(r.surface_c) <= 0 and any(v >= WET_MM for v in r.water_mm)
+            iced = road_ice(r)
+            wet = iced is None and road_wet_freezing(r)
             if iced:
-                reasons.append(f"Ice on the road surface at Rautaharkko, {_c(min(r.surface_c))}")
-            elif wet_freezing:
-                reasons.append(f"Wet road surface at Rautaharkko at {_c(min(r.surface_c))}")
-            if iced or wet_freezing:
-                starts.append(r.measured_at)
+                self.local.add(iced, r.measured_at)
+            elif wet:
+                self.regional.add(
+                    f"Wet salted road at Rautaharkko at {_c(min(r.surface_c))}, no ice seen", r.measured_at
+                )
             values = {"surface_c": min(r.surface_c), "measured_at": r.measured_at.isoformat()}
             if r.water_mm:
                 values["water_mm"] = max(r.water_mm)
@@ -255,23 +314,23 @@ class IceWatch:
             sources.append(
                 IceSource(
                     name="Road surface, Rautaharkko",
-                    state=IceSourceState.ACTIVE if iced or wet_freezing else IceSourceState.CLEAR,
+                    state=IceSourceState.ACTIVE if iced or wet else IceSourceState.CLEAR,
                     values=values,
                     fetched_at=road.fetched_at,
                 )
             )
 
-        # Our forecast rule
+        # Our forecast rule: local
         if forecast_fetched_at is None or now - forecast_fetched_at > FORECAST_MAX_AGE:
             sources.append(
                 IceSource(name=forecast_name, state=IceSourceState.UNKNOWN, values={}, fetched_at=forecast_fetched_at)
             )
         else:
             if refreeze is not None:
-                reasons.append(
-                    f"Refreeze expected around {_local(refreeze)}: the air falls through +1 °C after a wet spell"
+                self.local.add(
+                    f"Refreeze expected around {_local(refreeze)}: the air falls through +1 °C after a wet spell",
+                    refreeze,
                 )
-                starts.append(refreeze)
             sources.append(
                 IceSource(
                     name=forecast_name,
@@ -281,25 +340,20 @@ class IceWatch:
                 )
             )
 
-        if reasons:
-            self.since = (
-                self.since if self.last_reason_at and now - self.last_reason_at <= HOLD else min(starts, default=now)
-            )
-            self.last_reason_at = now
-        until: datetime | None = None
-        if reasons:
-            if ends and len(ends) == len(reasons):  # every reason has a known end
-                until = max(ends) + HOLD
-        elif self.last_reason_at is not None and now - self.last_reason_at <= HOLD:
-            until = self.last_reason_at + HOLD
-            reasons.append(f"Held until {_local(until)}: paving stays icy for a while after the reasons end")
-        active = bool(reasons)
-        if not active:
-            self.since = None
+        local, local_since, local_until = self.local.settle(now)
+        regional, regional_since, regional_until = self.regional.settle(now)
+        level, since, until = (
+            (IceLevel.LOCAL, local_since, local_until)
+            if local
+            else (IceLevel.REGIONAL, regional_since, regional_until)
+            if regional
+            else (IceLevel.NONE, None, None)
+        )
         return IceBanner(
-            active=active,
-            reasons=reasons,
-            since=self.since if active else None,
+            level=level,
+            reasons=[IceReason(level=IceLevel.LOCAL, text=t) for t in local]
+            + [IceReason(level=IceLevel.REGIONAL, text=t) for t in regional],
+            since=since,
             until=until,
             sources=sources,
             note=NOTE,
