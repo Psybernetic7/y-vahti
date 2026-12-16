@@ -1,34 +1,125 @@
-"""HTTP and WebSocket surface around one Engine. Weather is constant until a live weather source exists."""
+"""HTTP and WebSocket surface around one Engine. The app owns the Ambient Weather and hands it to the engine."""
 
 import asyncio
 import contextlib
 import json
+import logging
+import os
+import urllib.request
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from datetime import UTC, datetime
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 
 from yovahti.clock import ScaledClock
-from yovahti.contracts import DemoScenario, DemoSpeed, OperatorAction, ScenarioName, SensorEvent, SiteLayout
+from yovahti.contracts import (
+    ColdMapGrid,
+    DemoScenario,
+    DemoSpeed,
+    DemoWeather,
+    OperatorAction,
+    ScenarioName,
+    SensorEvent,
+    SiteLayout,
+    WeatherMode,
+)
 from yovahti.engine import Engine
+from yovahti.fmi import FMI_URL, POLL_S, parse_fmi
 from yovahti.layout import LAYOUT_FILE, check_layout, load_layout, save_layout
 from yovahti.poles import POLES_FILE, load_poles
 from yovahti.routing import RoutePlanner, load_buildings
 from yovahti.scenarios import ScenarioSource
 from yovahti.warm_places import WARM_PLACES_FILE, load_warm_places
-from yovahti.weather import Weather
+from yovahti.weather import FIXED_WEATHER, Weather
 
 TICK_WALL_S = 1.0  # how often clients get a LiveState, in real seconds, whatever the clock speed
 
 clock = ScaledClock(start=datetime.now(UTC), speed=1.0)  # speed 1 = real time
 poles = load_poles()
+buildings = load_buildings()
 engine = Engine(
-    Weather(temp_c=-15.2, wind_ms=6.4, wind_dir_deg=200),
+    FIXED_WEATHER,
     poles=poles,
-    planner=RoutePlanner(poles, load_warm_places(), load_buildings()),
+    planner=RoutePlanner(poles, load_warm_places(), buildings),
+    buildings=buildings,
 )
 scenarios = ScenarioSource(poles)
+WEATHER_MODE_ENV = "YOVAHTI_WEATHER_MODE"
 clients: set[WebSocket] = set()
+log = logging.getLogger(__name__)
+last_live: tuple[Weather, datetime] | None = None  # the last valid FMI reading, kept through failures and mode changes
+poller: asyncio.Task | None = None  # polls FMI while in live mode; None in fixed mode
+
+
+def fetch_fmi() -> str:
+    """One blocking request to FMI. Tests swap this out; nothing else touches the network."""
+    with urllib.request.urlopen(FMI_URL, timeout=15) as reply:
+        return reply.read().decode("utf-8")
+
+
+async def poll_fmi() -> None:
+    """Ask FMI once and hand a valid reading to the engine. A failed request or no valid reading keeps the last one."""
+    global last_live
+    try:
+        text = await asyncio.to_thread(fetch_fmi)
+    except Exception as error:
+        log.warning("FMI request failed, keeping the last reading: %s", error)
+        return
+    reading = parse_fmi(text)
+    if reading is None:
+        log.warning("FMI reply had no valid reading, keeping the last one")
+        return
+    if engine.weather_mode is not WeatherMode.LIVE:
+        return  # switched to fixed while the request was in flight
+    last_live = reading
+    engine.set_weather(reading[0], WeatherMode.LIVE, reading[1])
+
+
+async def poll_fmi_forever() -> None:
+    while True:
+        await asyncio.sleep(POLL_S)
+        try:
+            await poll_fmi()
+        except Exception:
+            log.exception("FMI poll failed; polling goes on")
+
+
+def stop_polling() -> None:
+    global poller
+    if poller is not None:
+        poller.cancel()
+        poller = None
+
+
+async def go_live() -> None:
+    """Switch to live weather: fetch now, then every POLL_S. Until a first valid reading the weather stays as it was."""
+    stop_polling()
+    if last_live is not None:
+        engine.set_weather(last_live[0], WeatherMode.LIVE, last_live[1])
+    else:
+        engine.set_weather(engine.weather, WeatherMode.LIVE, None)
+    await poll_fmi()
+    global poller
+    poller = asyncio.create_task(poll_fmi_forever())
+
+
+def go_fixed(weather: Weather) -> None:
+    stop_polling()
+    engine.set_weather(weather)
+
+
+async def apply_startup_weather() -> None:
+    """Put the engine on the weather the server starts with: the mode from the environment, default fixed."""
+    raw = os.environ.get(WEATHER_MODE_ENV, WeatherMode.FIXED)
+    try:
+        mode = WeatherMode(raw)
+    except ValueError:
+        raise ValueError(f"{WEATHER_MODE_ENV} must be one of {[m.value for m in WeatherMode]}, got {raw!r}") from None
+    if mode is WeatherMode.LIVE:
+        await go_live()
+    else:
+        go_fixed(FIXED_WEATHER)
 
 
 def tick() -> str:
@@ -51,10 +142,13 @@ async def broadcast_forever() -> None:
 
 @contextlib.asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    await apply_startup_weather()
     scenarios.layout = load_layout(LAYOUT_FILE, poles)
+    engine.set_stalls(scenarios.layout.stalls)
     task = asyncio.create_task(broadcast_forever())
     yield
     task.cancel()
+    stop_polling()
 
 
 app = FastAPI(title="Yövahti", lifespan=lifespan)
@@ -79,8 +173,8 @@ async def demo_scenarios() -> list[str]:
 
 
 @app.post("/api/demo/scenario", status_code=202)
-async def demo_scenario(req: DemoScenario) -> dict[str, str]:
-    return {"actor_id": scenarios.start(req.name, clock.now())}
+async def demo_scenario(req: DemoScenario) -> dict[str, list[str]]:
+    return {"actor_ids": scenarios.start(req.name, clock.now())}
 
 
 @app.post("/api/demo/speed")
@@ -94,7 +188,21 @@ async def demo_reset() -> dict[str, float]:
     scenarios.reset()
     engine.reset()
     clock.set_speed(1.0)
+    await apply_startup_weather()
     return {"speed": clock.speed}
+
+
+@app.post("/api/demo/weather")
+async def demo_weather(req: DemoWeather) -> dict[str, float | str]:
+    given = {k: v for k, v in req.model_dump(exclude_none=True).items() if k != "mode"}
+    if req.mode is WeatherMode.LIVE:
+        if given:
+            raise HTTPException(422, "Live weather comes from FMI; give no values with mode live")
+        await go_live()
+    else:
+        go_fixed(replace(FIXED_WEATHER, **given))
+    weather = engine.weather
+    return {"mode": req.mode, "temp_c": weather.temp_c, "wind_ms": weather.wind_ms, "wind_dir_deg": weather.wind_dir_deg}
 
 
 @app.get("/api/poles")
@@ -107,6 +215,15 @@ async def get_poles() -> dict:
 async def get_warm_places() -> dict:
     """The Warm Places as GeoJSON, for the map."""
     return json.loads(WARM_PLACES_FILE.read_text(encoding="utf-8"))
+
+
+@app.get("/api/cold-map")
+async def get_cold_map() -> ColdMapGrid:
+    """The Cold Map as a grid, for the viewer's overlay. Reload it only when `version` changes."""
+    grid = engine.cold_map_grid()
+    if grid is None:
+        raise HTTPException(404, "There is no Cold Map without Poles")
+    return grid
 
 
 @app.get("/api/layout")
@@ -123,6 +240,7 @@ async def put_layout(layout: SiteLayout) -> SiteLayout:
         raise HTTPException(422, str(error)) from error
     save_layout(layout, LAYOUT_FILE)
     scenarios.layout = layout
+    engine.set_stalls(layout.stalls)
     return layout
 
 

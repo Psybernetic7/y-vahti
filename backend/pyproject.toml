@@ -5,6 +5,7 @@ description = "Yövahti backend: Detections in, Stages and Pole commands out."
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.115",
+    "numpy>=2.5.5",
     "pydantic>=2.9",
     "pyproj>=3.8.0",
     "uvicorn[standard]>=0.32",

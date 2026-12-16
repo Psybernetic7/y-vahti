@@ -7,7 +7,7 @@ Terms follow GLOSSARY.md.
 """
 
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
@@ -117,6 +117,11 @@ class VoicePrompt(Contract):
     message: str = Field(examples=["Hei, oletko kunnossa? Are you okay?"])
 
 
+class WeatherMode(StrEnum):
+    FIXED = "fixed"  # demo weather, set by the presenter
+    LIVE = "live"  # read from the Finnish Meteorological Institute
+
+
 class LiveState(Contract):
     """Message B: the full current picture, sent every tick. Clients replace, never merge."""
 
@@ -124,6 +129,13 @@ class LiveState(Contract):
     ambient_temp_c: float
     wind_ms: float = Field(ge=0)
     wind_dir_deg: float = Field(ge=0, lt=360, description="Direction the wind blows FROM, degrees from north")
+    weather_mode: WeatherMode = Field(description="Whether the Ambient Weather is a demo setting or a live reading")
+    weather_observed_at: AwareDatetime | None = Field(
+        description="When the live reading was observed; null in fixed mode"
+    )
+    cold_map_version: int = Field(
+        ge=0, description="Changes whenever the Cold Map does; reload the map only when this moves"
+    )
     active_incidents: list[Incident]
     light_commands: list[LightCommand] = Field(description="Only Poles that differ from their normal state")
     voice_prompts: list[VoicePrompt] = Field(description="Play once each; empty most ticks")
@@ -152,10 +164,11 @@ class ScenarioName(StrEnum):
     LOST_WANDERER = "lost_wanderer"  # circles around, drifting across Poles
     TRAM_STOP_SITTER = "tram_stop_sitter"  # sits at the tram stop, soon goes still and needs a Check-in
     PASSER_BY = "passer_by"  # walks straight across and leaves
+    SHELTER_CONTRAST = "shelter_contrast"  # two people sit still at once, one exposed, one in a stall's lee
 
 
 class DemoScenario(Contract):
-    """POST /api/demo/scenario: add one scripted person to the square now."""
+    """POST /api/demo/scenario: add a scenario's scripted people (one or more) to the square now."""
 
     name: ScenarioName
 
@@ -164,6 +177,21 @@ class DemoSpeed(Contract):
     """POST /api/demo/speed: how many engine seconds pass per real second."""
 
     speed: float = Field(gt=0, le=600, examples=[60])
+
+
+class DemoWeather(Contract):
+    """POST /api/demo/weather: switch the Ambient Weather to fixed values, or to live readings from FMI.
+
+    In fixed mode, omitted values take the default demo cold. In live mode give no values: they come from FMI every
+    10 minutes, and a failed request keeps the last valid reading.
+    """
+
+    mode: WeatherMode
+    temp_c: float | None = Field(default=None, ge=-90, le=60, description="Air temperature, °C")
+    wind_ms: float | None = Field(default=None, ge=0, le=100, description="Wind speed, m/s")
+    wind_dir_deg: float | None = Field(
+        default=None, ge=0, lt=360, description="Direction the wind blows FROM, degrees from north"
+    )
 
 
 # --- E. frontend layout editor <-> backend: GET and PUT /api/layout -------------
@@ -203,11 +231,46 @@ class SiteLayout(Contract):
     )
 
 
+# --- F. backend -> frontend: GET /api/cold-map ---------------------------------
+
+
+class AmbientWeather(Contract):
+    temp_c: float
+    wind_ms: float = Field(ge=0)
+    wind_dir_deg: float = Field(ge=0, lt=360, description="Direction the wind blows FROM, degrees from north")
+
+
+class ColdMapGrid(Contract):
+    """Message F: the Cold Map as a grid of 1 m cells in EPSG:3067. Reload it only when `version` changes.
+
+    Row 0 is the southern edge and column 0 the western edge, so the cell at (row, col) is
+    `wind_chill_c[row * cols + col]` and its south-west corner is
+    (origin_e_m + col * cell_size_m, origin_n_m + row * cell_size_m).
+    """
+
+    crs: Literal["EPSG:3067"]
+    origin_e_m: float = Field(description="Easting of the grid's south-west corner")
+    origin_n_m: float = Field(description="Northing of the grid's south-west corner")
+    cell_size_m: float = Field(gt=0)
+    rows: int = Field(ge=1)
+    cols: int = Field(ge=1)
+    wind_chill_c: list[float | None] = Field(
+        description="rows × cols wind chills in °C, row-major from the south-west; null inside a building or stall"
+    )
+    version: int = Field(ge=0, description="Equals LiveState.cold_map_version at the moment of the read")
+    weather: AmbientWeather = Field(
+        description="The Ambient Weather the values are worked out from. The shelter was drawn for a wind direction "
+        "within 10° of this one"
+    )
+
+
 CONTRACTS: dict[str, type[Contract]] = {
     "sensor-event": SensorEvent,
     "live-state": LiveState,
     "operator-action": OperatorAction,
     "demo-scenario": DemoScenario,
     "demo-speed": DemoSpeed,
+    "demo-weather": DemoWeather,
     "site-layout": SiteLayout,
+    "cold-map": ColdMapGrid,
 }

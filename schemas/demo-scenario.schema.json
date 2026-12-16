@@ -5,14 +5,15 @@
         "collapse",
         "lost_wanderer",
         "tram_stop_sitter",
-        "passer_by"
+        "passer_by",
+        "shelter_contrast"
       ],
       "title": "ScenarioName",
       "type": "string"
     }
   },
   "additionalProperties": false,
-  "description": "POST /api/demo/scenario: add one scripted person to the square now.",
+  "description": "POST /api/demo/scenario: add a scenario's scripted people (one or more) to the square now.",
   "properties": {
     "name": {
       "$ref": "#/$defs/ScenarioName"

@@ -1,0 +1,70 @@
+{
+  "$defs": {
+    "WeatherMode": {
+      "enum": [
+        "fixed",
+        "live"
+      ],
+      "title": "WeatherMode",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "POST /api/demo/weather: switch the Ambient Weather to fixed values, or to live readings from FMI.\n\nIn fixed mode, omitted values take the default demo cold. In live mode give no values: they come from FMI every\n10 minutes, and a failed request keeps the last valid reading.",
+  "properties": {
+    "mode": {
+      "$ref": "#/$defs/WeatherMode"
+    },
+    "temp_c": {
+      "anyOf": [
+        {
+          "maximum": 60,
+          "minimum": -90,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Air temperature, °C",
+      "title": "Temp C"
+    },
+    "wind_ms": {
+      "anyOf": [
+        {
+          "maximum": 100,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Wind speed, m/s",
+      "title": "Wind Ms"
+    },
+    "wind_dir_deg": {
+      "anyOf": [
+        {
+          "exclusiveMaximum": 360,
+          "minimum": 0,
+          "type": "number"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Direction the wind blows FROM, degrees from north",
+      "title": "Wind Dir Deg"
+    }
+  },
+  "required": [
+    "mode"
+  ],
+  "title": "DemoWeather",
+  "type": "object",
+  "$id": "https://github.com/Psybernetic7/y-vahti/schemas/demo-weather.schema.json"
+}
