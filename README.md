@@ -10,6 +10,7 @@ It is built for Keskustori, Tampere's central square, for the **Tampere Joulutor
 **Watch the demo:**
 
 https://github.com/user-attachments/assets/df85fcba-f630-4ad8-bc78-6dc1ef8e22c7
+
 **Try it live:**
 
 - **[3D operator dashboard](https://y-vahti-demo-9rxxgj9ww5p3xpq6-5173.app.github.dev/)**: the digital twin of Keskustori with live scenarios. Best viewed on a desktop.
