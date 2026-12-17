@@ -7,6 +7,15 @@ Yövahti ("night watch" in Finnish) uses the light poles a city already has to n
 
 It is built for Keskustori, Tampere's central square, for the **Tampere Joulutori Innovation Challenge 2026**.
 
+**Watch the demo:**
+
+<!-- Replace this line with the github.com/user-attachments/assets/... link from the upload -->
+
+**Try it live:**
+
+- **[3D operator dashboard](https://y-vahti-demo-9rxxgj9ww5p3xpq6-5173.app.github.dev/)**: the digital twin of Keskustori with live scenarios. Best viewed on a desktop.
+- **[Sensor unit proof of concept](https://timozo.github.io/y-vahti-sensor-unit/)**: the pole-mounted sensor unit.
+
 ![The Yövahti operator dashboard: Keskustori at 03:15 on the Reality Twin scan, with the Christmas market, the light poles and the placed sensor units' coverage](docs/screenshots/overview.jpg)
 
 ---
@@ -103,7 +112,7 @@ This is a hackathon prototype. Sensor hardware is simulated with scripted scenar
 | 3D operator dashboard on the Reality Twin scan of Keskustori | Built |
 | Interactive placement of sensor units in the twin | Built |
 | Demo controls: scenarios, time speed-up, weather and cold snaps | Built |
-| Physical sensor and light hardware | Planned; simulated for now |
+| Physical sensor and light hardware | [Proof of concept](https://timozo.github.io/y-vahti-sensor-unit/); the demo uses simulated sensors |
 | Automatic sensor placement and coverage optimisation | Planned |
 | Historical December replay benchmark | Planned |
 
